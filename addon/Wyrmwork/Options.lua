@@ -50,26 +50,34 @@ function WA:BuildOptions()
         Settings.CreateSlider(category, register(category, key, Settings.VarType.Number, label), options, tooltip)
     end
 
-    checkbox("gryphons", "Show dragons beside the crossbar", "The end caps from the mouse and keyboard action bar.")
-    checkbox("wyverns", "Use wyverns instead of gryphons", "Swaps the art, if Forever has it.")
+    -- A slider, because Blizzard's dropdown menus can break the crossbar when
+    -- an add-on opens them.
+    local themes = Settings.CreateSliderOptions(1, #WA.THEMES, 1)
+    themes:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
+        local theme = WA.THEMES[math.floor(value + 0.5)]
+        return theme and theme.name or ""
+    end)
+    Settings.CreateSlider(category, register(category, "theme", Settings.VarType.Number, "Theme"), themes,
+        "Four Wyrmwork themes use the new art. The Blizzard theme restores the classic borders and dragons.")
+    checkbox("gryphons", "Show dragons beside the crossbar", "One on each side of the crossbar.")
+    checkbox("ledge", "Show the steel ledge", "The bar under the buttons. The Blizzard theme has none.")
+    checkbox("wyverns", "Blizzard theme: use wyverns", "Swaps Blizzard's gryphons for wyverns.")
     slider("gryphonSize", "Dragon size", 60, 200, 10, "Size in percent.")
     slider("gryphonGap", "Dragon distance", -60, 100, 5, "Moves both dragons in or out.")
     slider("gryphonHeight", "Dragon height", -50, 150, 5, "Moves both dragons up or down.")
     slider("fade", "Dark fade behind the crossbar", 0, 100, 5, "How dark the soft shade is. 0 turns it off.")
-    checkbox("stone", "Show stone behind the crossbar", "The rock from the character window.")
-    checkbox("metal", "Show metal border", "The border from the mouse and keyboard action bar.")
-    checkbox("bronze", "Use heavy bronze border", "Replaces the metal border, if this art loads in the world.")
+    checkbox("stone", "Blizzard theme: stone backing", "The rock from the character window.")
+    checkbox("metal", "Blizzard theme: metal border", "The border from the mouse and keyboard action bar.")
+    checkbox("bronze", "Blizzard theme: heavy bronze border", "Replaces the metal border when available.")
     slider("plateWidth", "Crossbar art width", 300, 700, 10, "How wide the fade, stone and border are.")
     slider("plateHeight", "Crossbar art height", 60, 300, 10, "How tall the fade, stone and border are.")
-    slider("plateOffset", "Crossbar art position", -100, 100, 2, "Moves the fade, stone, border and dragons.")
-    checkbox("portrait", "Show dragon on your portrait", "The gold elite dragon, turned to face the right way.")
-    checkbox("winged", "Use the winged portrait dragon", "The boss version of the portrait dragon.")
+    slider("plateOffset", "Crossbar art position", -100, 100, 2, "Moves the fade, ledge, stone, border and dragons.")
+    checkbox("portrait", "Blizzard theme: portrait dragon", "The gold elite dragon, turned to face the right way.")
+    checkbox("winged", "Blizzard theme: winged portrait dragon", "The boss version of the portrait dragon.")
 
     local layout = SettingsPanel:GetLayout(category)
     layout:AddInitializer(CreateSettingsButtonInitializer("", "Check the art",
         function() WA:Report() end, "Lists in chat which art the game has.", true))
-    layout:AddInitializer(CreateSettingsButtonInitializer("", "Test custom art", function() WA:TestCustomArt() end,
-        "Shows a small dark dragon at the top of the screen for 15 seconds.", true))
 
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Cooldown list"))
     checkbox("cooldowns", "Show the cooldown list", "Lists your running cooldowns with name and time left.")

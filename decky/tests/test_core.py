@@ -9,7 +9,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "py_modules"))
 import wyrmwork_core as core  # noqa: E402
 
-TOC = "## Interface: 16001, 120107\n## Title: Wyrmwork\n## Version: {v}\n"
+TOC = "## Interface: 16001\n## Title: Wyrmwork\n## Version: {v}\n"
 
 
 def make_wow(home, prefix="compatdata/123", flavors=("_retail_",)):
@@ -159,6 +159,40 @@ def test_install_and_update(tmp_path):
     assert not os.path.exists(stale)
     assert not os.path.exists(os.path.join(target, "Wyrmwork.wyrmwork-old"))
     assert not os.path.exists(os.path.join(target, "Wyrmwork.wyrmwork-new"))
+
+
+def test_update_preserves_texture_bytes_and_saved_variables(tmp_path):
+    root = make_wow(tmp_path, flavors=("_forever_",))
+    game = root / "_forever_"
+    target = str(game / "Interface/AddOns")
+    saved = game / "WTF/Account/Test/SavedVariables/Wyrmwork.lua"
+    saved.parent.mkdir(parents=True)
+    saved.write_text("WyrmworkDB = { theme = 2 }")
+    # Binary data with transparent and opaque pixels must survive ZIP extraction.
+    texture = b"\x00\x00\x02" + b"\x00\xff\x80\x00" * 64
+    fetch = fake_fetch(make_zip("0.3.0", {"Wyrmwork/Textures/old.tga": texture}))
+    release = core.fetch_latest_release("x/y", fetch=fetch)
+    release = dict(release, version="0.3.0")
+    assert core.download_and_install(release, [target], str(tmp_path / "tmp"), fetch=fetch)[0]["ok"]
+    art_paths = [
+        "crossbar-fade-mask",
+        "crossbar-ledge-steel", "crossbar-ledge-accent",
+        "dragon-left-steel", "dragon-left-accent",
+        "dragon-right-steel", "dragon-right-accent",
+    ]
+    contents = {
+        f"Wyrmwork/Textures/{name}.tga": texture + bytes([i])
+        for i, name in enumerate(art_paths)
+    }
+    fetch = fake_fetch(make_zip("0.4.0", contents))
+    release = dict(release, version="0.4.0")
+    assert core.download_and_install(release, [target], str(tmp_path / "tmp"), fetch=fetch)[0]["ok"]
+    assert core.installed_version(target) == "0.4.0"
+    for path, data in contents.items():
+        with open(os.path.join(target, path), "rb") as installed:
+            assert installed.read() == data
+    assert not os.path.exists(os.path.join(target, "Wyrmwork/Textures/old.tga"))
+    assert saved.read_text() == "WyrmworkDB = { theme = 2 }"
 
 
 def test_rejects_unsafe_zip(tmp_path):
