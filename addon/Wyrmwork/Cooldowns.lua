@@ -10,7 +10,7 @@ local _, WA = ...
 local C = { spells = {}, running = {}, rows = {} }
 WA.Cooldowns = C
 
-local ROW_WIDTH, ROW_HEIGHT, ROW_GAP = 220, 26, 4
+local ROW_WIDTH, ROW_HEIGHT, ROW_GAP = 236, 30, 4
 local GLOBAL_COOLDOWN = 1.5
 local SAMPLE_SECONDS = { 8, 45, 95 }
 
@@ -27,13 +27,22 @@ local function buildTimeFormat()
     return formatter
 end
 
--- Our framed rows retain the native swing bar fill and the normal icon.
+-- The charcoal casing uses a subdued progress fill and an independently framed icon.
 local function applyRowArt(row)
     local theme = WA:GetTheme()
     local themed = WA.db.cooldownTrim and theme.steel ~= nil and row.trim.loaded
     local original = WA:ShowOriginal(row.original, WA.db.cooldownTrim, 1)
+    WA:ShowOriginal(row.iconFrame, original)
+    row.dark:SetShown(original)
+    if original then
+        row.bar:SetStatusBarColor(0.25, 0.15, 0.07, 0.72)
+        row.label:SetTextColor(0.94, 0.8, 0.38)
+    else
+        row.label:SetTextColor(1, 1, 1)
+    end
     WA:ShowTintedPiece(row.trim, themed and not original, 1)
     row.border:SetShown(not themed and not original)
+    if original then return end
     if themed and theme.accent then
         local c = theme.accent
         -- A muted time remaining fill, never a health/resource indicator.
@@ -49,8 +58,10 @@ local function createRow(list, index)
     row:SetPoint("TOP", list, "TOP", 0, -(index - 1) * (ROW_HEIGHT + ROW_GAP))
 
     row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(ROW_HEIGHT, ROW_HEIGHT)
-    row.icon:SetPoint("LEFT")
+    row.icon:SetSize(24, 24)
+    row.icon:SetPoint("LEFT", 3, 0)
+    row.iconFrame = WA:NewOriginal(row, "forged-suite-aura", "OVERLAY", 0, 1, 1, 1)
+    WA:PlaceOriginal(row.iconFrame, 32, 32, "CENTER", row.icon, "CENTER")
     row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     row.swipe = CreateFrame("Cooldown", nil, row, "CooldownFrameTemplate")
     row.swipe:SetAllPoints(row.icon)
@@ -61,7 +72,7 @@ local function createRow(list, index)
     row.swipe:SetScript("OnCooldownDone", function() C:Finish(row.name) end)
 
     local holder = CreateFrame("Frame", nil, row)
-    holder:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 2, 0)
+    holder:SetPoint("TOPLEFT", row, "TOPLEFT", 27, 0)
     holder:SetPoint("BOTTOMRIGHT")
     local background = holder:CreateTexture(nil, "BACKGROUND")
     background:SetAtlas("ui-swingtimerbar-background")
@@ -73,13 +84,17 @@ local function createRow(list, index)
     row.trim = WA:NewTintedPiece(holder, "cooldown-trim", "OVERLAY", 0, 384 / 512, 52 / 64, 3)
     WA:PlaceTintedPiece(row.trim, ROW_WIDTH - ROW_HEIGHT - 2, ROW_HEIGHT, "CENTER", holder, "CENTER")
 
-    row.original = WA:NewOriginal(holder, "forged-row", "OVERLAY", 0, 384 / 512, 52 / 64, 3)
-    WA:PlaceOriginal(row.original, ROW_WIDTH - ROW_HEIGHT - 2, ROW_HEIGHT, "CENTER", holder, "CENTER")
+    row.original = WA:NewOriginal(holder, "forged-suite-cooldown", "BORDER", 0, 1, 1, 3)
+    row.original.texture:SetAllPoints(holder)
+    row.dark = holder:CreateTexture(nil, "BACKGROUND", nil, 1)
+    row.dark:SetPoint("TOPLEFT", 4, -4)
+    row.dark:SetPoint("BOTTOMRIGHT", -4, 4)
+    row.dark:SetColorTexture(0.035, 0.026, 0.021, 0.96)
 
     row.bar = CreateFrame("StatusBar", nil, holder)
     row.bar:SetPoint("TOPLEFT", 5, -4)
     row.bar:SetPoint("BOTTOMRIGHT", -5, 4)
-    row.bar:SetStatusBarTexture("ui-swingtimerbar-filling-mainhand")
+    row.bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
     -- Darker than the swing timers, so the white text stands out.
     row.bar:SetStatusBarColor(0.55, 0.55, 0.6)
 
@@ -100,9 +115,9 @@ local function createRow(list, index)
     return row
 end
 
-local function showRow(row, name, spellID, duration)
+local function showRow(row, name, spell, duration)
     row.name = name
-    row.icon:SetTexture(C_Spell.GetSpellTexture(spellID))
+    row.icon:SetTexture(spell.itemIcon or C_Spell.GetSpellTexture(spell.id))
     row.label:SetText(name)
     row.bar:SetTimerDuration(duration, Enum.StatusBarInterpolation.Immediate,
         Enum.StatusBarTimerDirection.RemainingTime)
@@ -127,7 +142,7 @@ function C:Draw()
         if duration then
             shown = shown + 1
             self.rows[shown] = self.rows[shown] or createRow(self.list, shown)
-            showRow(self.rows[shown], name, spell.id, duration)
+            showRow(self.rows[shown], name, spell, duration)
         end
     end
     for i = shown + 1, #self.rows do hideRow(self.rows[i]) end
@@ -187,7 +202,7 @@ function C:Scan()
     if self.sample or not WA.db.cooldowns then return end
     local cast = self.lastCast
     if cast and not self.spells[cast.name] and isRunning(cast.id) then
-        self.spells[cast.name] = { id = cast.id, show = true }
+        self.spells[cast.name] = { id = cast.id, show = true, itemIcon = cast.itemIcon }
         self.unlisted = true
     end
     for name, spell in pairs(self.spells) do
@@ -221,13 +236,52 @@ local function isForm(spellID)
     return false
 end
 
+-- Forever ItemDocumentation/ContainerDocumentation: item use effects can have
+-- a generic spell texture. Resolve exact spell IDs to item file IDs outside
+-- combat. Retain the last unambiguous mapping when the final item is consumed.
+local function numeric(value)
+    return not issecretvalue(value) and type(value) == "number"
+end
+
+function C:RefreshItemIcons()
+    if InCombatLockdown() or not C_Item or not C_Container then return end
+    local found = {}
+    self.itemIcons = self.itemIcons or {}
+    for bag = 0, 4 do
+        local slots = C_Container.GetContainerNumSlots(bag)
+        if numeric(slots) then
+            for slot = 1, slots do
+                local id = C_Container.GetContainerItemID(bag, slot)
+                if numeric(id) then
+                    local _, spellID = C_Item.GetItemSpell(id)
+                    local icon = C_Item.GetItemIconByID(id)
+                    if numeric(spellID) and numeric(icon) then
+                        if found[spellID] == nil then found[spellID] = icon
+                        elseif found[spellID] ~= icon then found[spellID] = false end
+                    end
+                end
+            end
+        end
+    end
+    for id, icon in pairs(found) do self.itemIcons[id] = icon end
+    for _, spell in pairs(self.spells) do
+        local icon = self.itemIcons[spell.id]
+        if icon ~= nil then spell.itemIcon = icon or nil end
+    end
+end
+
 function C:Remember(spellID)
     if issecretvalue(spellID) or not spellID or isForm(spellID) then return end
     local name = C_Spell.GetSpellName(spellID)
     if issecretvalue(name) or not name then return end
-    self.lastCast = { name = name, id = spellID }
+    local icon = self.itemIcons and self.itemIcons[spellID]
+    self.lastCast = { name = name, id = spellID, itemIcon = icon or nil }
     -- Keeps the rank you use.
-    if self.spells[name] then self.spells[name].id = spellID end
+    local spell = self.spells[name]
+    if spell then
+        if spell.id ~= spellID or icon ~= nil then spell.itemIcon = icon or nil end
+        spell.id = spellID
+    end
 end
 
 function C:ShowSample()
@@ -257,6 +311,7 @@ function C:Create()
     WA.db.cooldownSpells[class] = WA.db.cooldownSpells[class] or {}
     self.spells = WA.db.cooldownSpells[class]
     self.timeFormat = buildTimeFormat()
+    self:RefreshItemIcons()
 
     local list = CreateFrame("Frame", nil, UIParent)
     list:SetSize(ROW_WIDTH, ROW_HEIGHT)
@@ -265,6 +320,7 @@ function C:Create()
 
     list:RegisterEvent("GROUP_ROSTER_UPDATE")
     list:RegisterEvent("SPELL_UPDATE_COOLDOWN")
+    list:RegisterEvent("BAG_UPDATE_DELAYED")
     list:RegisterEvent("PLAYER_REGEN_DISABLED")
     list:RegisterEvent("PLAYER_REGEN_ENABLED")
     list:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -276,6 +332,8 @@ function C:Create()
         elseif event == "PLAYER_REGEN_DISABLED" then
             C:EndSample()
         else
+            if event == "BAG_UPDATE_DELAYED" or event == "PLAYER_REGEN_ENABLED"
+                or event == "PLAYER_ENTERING_WORLD" then C:RefreshItemIcons() end
             C:RefreshPosition()
             C:Scan()
             if C.unlisted and not InCombatLockdown() then WA:ListCooldownSpells() end

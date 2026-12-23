@@ -59,7 +59,7 @@ function WA:BuildOptions()
     checkbox("cooldownRight", "Place list on the right", "The left side is the default.")
 
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Deck layout"))
-    layout:AddInitializer(CreateSettingsButtonInitializer("", "Create Wyrmwork Deck Forge layout",
+    layout:AddInitializer(CreateSettingsButtonInitializer("", "Create Wyrmwork Deck Steel layout",
         function() WA:InstallDeckLayout() end,
         "Creates a separate character Edit Mode layout. Your current layout stays available.", true))
 

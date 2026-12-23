@@ -8,6 +8,9 @@ files["addon/Wyrmwork"] = {
     },
     read_globals = {
         "C_DurationUtil",
+        "C_Container",
+        "C_Item",
+        "C_NamePlate",
         "C_EditMode",
         "C_Spell",
         "C_StringUtil",

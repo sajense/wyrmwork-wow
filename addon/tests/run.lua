@@ -22,6 +22,18 @@ local function load(missing, withBar, saved, startInCombat, noHUD, withOriginal)
     local function widget()
         local methods = {
             GetFrameLevel = function() return 1 end,
+            SetFrameLevel = function(w, value) w.level = value end,
+            SetFrameStrata = function(w, value) w.strata = value end,
+            IsForbidden = function(w) return w.forbidden or false end,
+            IsProtected = function(w) return w.protected or false end,
+            GetVertexColor = function(w)
+                local c = w.colour or {1, 1, 1, 1}
+                return c[1], c[2], c[3], c[4] or 1
+            end,
+            GetChildren = function(w)
+                local children = w.children or {}
+                return children[1], children[2], children[3]
+            end,
             IsShown = function(w) return w.shown end,
             IsVisible = function(w) return w.shown end,
             GetRect = function(w) return w.x, w.y, w.width, w.height end,
@@ -29,7 +41,8 @@ local function load(missing, withBar, saved, startInCombat, noHUD, withOriginal)
             Show = function(w) w.shown = true end,
             Hide = function(w) w.shown = false end,
             SetAtlas = function(w, a) assert(not missing[a], a) w.atlas = a end,
-            SetTexture = function(_, file)
+            SetTexture = function(w, file)
+                w.file = file
                 -- Our own files must be in the add-on folder.
                 local own = tostring(file):match("^Interface\\AddOns\\(.+)$")
                 if own then assert(io.open("addon/" .. own:gsub("\\", "/"), "rb"), file):close() end
@@ -111,6 +124,8 @@ local function load(missing, withBar, saved, startInCombat, noHUD, withOriginal)
     end
     _G.CompactRaidFrameManager = nil
     _G.StatusTrackingBarManager = nil
+    _G.BuffFrame, _G.DebuffFrame, _G.C_NamePlate = nil, nil, nil
+    _G.C_Item, _G.C_Container = nil, nil
     _G.SwingTimerMainHandFrame = nil
     _G.SwingTimerOffHandFrame = nil
     _G.SwingTimerRangedFrame = nil
@@ -482,7 +497,7 @@ function tests.cooldown_art_matches_theme_and_falls_back()
     local ns, set, _, _, game = load({}, true)
     cast(game, 2, "real")
     local row = ns.Cooldowns.rows[1]
-    assert(row.width == 220 and row.trim.steel.width == 192 and not row.border.shown and row.trim.accent.shown)
+    assert(row.width == 236 and row.trim.steel.width == 204 and not row.border.shown and row.trim.accent.shown)
     local red = row.bar.barColour[1]
     ns.Cooldowns:ShowSample()
     set.theme(2)
@@ -553,7 +568,7 @@ function tests.native_group_roster_gets_art_and_cooldowns_move_without_mutation(
     ns.extras.watcher.OnUpdate(nil, 0.6)
     assert(ns.extras.units[frame].texture.shown and ns.Cooldowns.list.point[5] == -180)
     assert(not frame.point and frame.shown and frame.width == 150)
-    assert(ns.Cooldowns.spaceRows == 7)
+    assert(ns.Cooldowns.spaceRows == 6)
     game.combat = true
     frame.shown = false
     ns.extras.watcher.OnUpdate(nil, 0.6)
@@ -572,11 +587,13 @@ function tests.drawers_chat_and_swing_art_uses_native_visibility()
     _G.ChatFrame1Tab, chat.editBox = game.widget(), game.widget()
     _G.CompactRaidFrameManager = { displayFrame = drawer, GamepadInputIcon = prompt }
     local xp = game.widget()
+    xp.BarFrameTexture, swing.Border = game.widget(), game.widget()
     _G.StatusTrackingBarManager = { MainStatusTrackingBarContainer = xp }
     ns:Apply()
-    assert(ns.extras.borders[xp].complete and not xp.point)
+    assert(ns.extras.details[xp].loaded and not xp.point)
+    assert(xp.BarFrameTexture.colour[1] == 0.42 and swing.Border.colour[1] == 0.42)
     assert(#ns.extras.borders[chat].pieces == 8 and ns.extras.borders[drawer].complete)
-    assert(ns.extras.borders[chat].pieces[1].texture.point[4] == -7)
+    assert(ns.extras.borders[chat].pieces[1].texture.point[4] == -12)
     assert(ns.extras.borders[_G.ChatFrame1Tab].complete and ns.extras.borders[chat.editBox].complete)
     assert(not chat.point and not chat.editBox.point and not _G.ChatFrame1Tab.point)
     assert(ns.extras.borders[prompt].pieces[1].texture.shown and ns.extras.swings[swing].texture.shown)
@@ -585,6 +602,7 @@ function tests.drawers_chat_and_swing_art_uses_native_visibility()
     assert(not drawer.shown and prompt.shown)
     set.theme(5)
     assert(not ns.extras.borders[chat].pieces[1].texture.shown and not ns.extras.swings[swing].texture.shown)
+    assert(xp.BarFrameTexture.colour[1] == 1 and swing.Border.colour[1] == 1)
 end
 
 function tests.compact_shell_survives_modifier_changes_and_defers_art_changes()
@@ -592,6 +610,7 @@ function tests.compact_shell_survives_modifier_changes_and_defers_art_changes()
     local pair = ns.extras.shell
     local page = game.page
     assert(pair[1].texture.shown and pair[2].texture.shown)
+    assert(ns.extras.shellFrame.strata == "BACKGROUND" and ns.extras.shellFrame.level == 0)
     assert(pair[1].texture.point[2] == page.BottomCenteredAnchor and pair[1].texture.width == 146)
     assert(pair[1].texture.point[4] == -69 and pair[2].texture.point[4] == 69)
     assert(not next(ns.extras.nests))
@@ -616,20 +635,59 @@ function tests.compact_shell_survives_modifier_changes_and_defers_art_changes()
     assert(not pair[2].texture.shown)
 end
 
-function tests.iron_shell_missing_uses_bar_specific_nests()
+function tests.iron_shell_missing_preserves_native_buttons()
     local base = "Interface\\AddOns\\Wyrmwork\\Textures\\"
     local ns, _, _, _, game = load({[base .. "forged-iron-diamond.tga"] = true},
         true, nil, false, false, true)
-    local bar = game.page.BottomCenteredAnchor.Bar
-    local pair = ns.extras.nests[bar]
-    assert(pair[1].texture.shown and pair[2].texture.shown)
-    assert(pair[1].texture.point[2] == bar and pair[1].texture.point[3] == "BOTTOM")
-    assert(not ns.extras.shell[1].texture.shown and bar.shown)
-    ns, _, _, _, game = load({[base .. "forged-iron-diamond.tga"] = true, [base .. "forged-nest.tga"] = true},
-        true, nil, false, false, true)
-    pair = ns.extras.nests[game.page.BottomCenteredAnchor.Bar]
-    assert(not pair[1].texture.shown and not pair[2].texture.shown)
-    assert(ns.plate.ironFoundation.texture.shown)
+    assert(not next(ns.extras.nests))
+    assert(not ns.extras.shell[1].texture.shown and game.page.BottomCenteredAnchor.Bar.shown)
+end
+
+function tests.potion_icon_resolves_before_combat_and_survives_last_item()
+    local ns, _, _, _, game = load({}, true, nil, false, false, true)
+    local C = ns.Cooldowns
+    local items = { 101 }
+    _G.C_Container = {
+        GetContainerNumSlots = function(bag) assert(not game.combat) return bag == 0 and #items or 0 end,
+        GetContainerItemID = function(_, slot) assert(not game.combat) return items[slot] end,
+    }
+    _G.C_Item = {
+        GetItemSpell = function() assert(not game.combat) return "Healing Potion", 123 end,
+        GetItemIconByID = function(id) assert(not game.combat) return id + 1000 end,
+    }
+    C:RefreshItemIcons()
+    game.combat = true
+    cast(game, 123, "real")
+    assert(C.rows[1].icon.file == 1101)
+    items = {}
+    game.fire(nil, "BAG_UPDATE_DELAYED")
+    assert(C.rows[1].icon.file == 1101)
+    game.combat = false
+    C:RefreshItemIcons()
+    assert(C.spells["Spell 123"].itemIcon == 1101)
+    items = {101, 102}
+    C:RefreshItemIcons()
+    assert(not C.spells["Spell 123"].itemIcon)
+    C:Draw()
+    assert(C.rows[1].icon.file == 1)
+end
+
+function tests.nameplate_and_aura_art_skips_forbidden_and_combat()
+    local ns, _, _, _, game = load({}, true, nil, false, false, true)
+    local plate, unit, bars, health = game.widget(), game.widget(), game.widget(), game.widget()
+    plate.UnitFrame, unit.HealthBarsContainer, bars.healthBar = unit, bars, health
+    local button, forbidden = game.widget(), game.widget()
+    button.Icon, forbidden.Icon, forbidden.forbidden = game.widget(), game.widget(), true
+    _G.BuffFrame = game.widget()
+    _G.BuffFrame.auraFrames = {button, forbidden}
+    _G.C_NamePlate = {GetNamePlates = function() assert(not game.combat) return {plate} end}
+    game.combat = true
+    ns.extras.watcher.OnUpdate(nil, 0.6)
+    assert(not next(ns.extras.details))
+    game.combat = false
+    ns.extras.watcher.OnUpdate(nil, 0.6)
+    assert(ns.extras.details[button].texture.shown and ns.extras.details[health].texture.shown)
+    assert(not ns.extras.details[forbidden] and not health.point and not button.point)
 end
 
 function tests.iron_assets_do_not_double_tint_and_leave_native_dimensions_alone()
@@ -687,7 +745,7 @@ local function layoutFixture()
     E.EditModeLayoutType = {Preset = 0, Account = 1, Character = 2}
     E.InputDeviceInterfaceType = {Gamepad = 1, Mkb = 0}
     E.EditModeSystem = {GamepadMainActionBar = 30, UnitFrame = 3, SwingTimer = 29,
-        ChatFrame = 8, CooldownViewer = 20, Minimap = 9}
+        ChatFrame = 8, CooldownViewer = 20, Minimap = 9, StatusTrackingBar = 12}
     E.EditModeUnitFrameSystemIndices = {Player = 1, Target = 2, Party = 4, Raid = 5}
     E.EditModeUnitFrameSetting = {UseRaidStylePartyFrames = 4, UseHorizontalGroups = 6,
         FrameWidth = 10, FrameHeight = 11, RaidGroupDisplayType = 13}
@@ -699,6 +757,8 @@ local function layoutFixture()
     E.EditModeGamepadMainActionBarSetting = {Compact = 0}
     E.EditModeChatFrameSetting = {WidthHundreds = 0, WidthTensAndOnes = 1,
         HeightHundreds = 2, HeightTensAndOnes = 3}
+    E.EditModeStatusTrackingBarSystemIndices = {StatusTrackingBar1 = 1, StatusTrackingBar2 = 2}
+    E.EditModeStatusTrackingBarSetting = {Size = 0}
     E.EditModeCooldownViewerSystemIndices = {Essential = 1, Utility = 2, BuffIcon = 3, BuffBar = 4}
     E.EditModeCooldownViewerSetting = {VisibleSetting = 6}
     E.CooldownViewerVisibleSetting = {Hidden = 2}
@@ -714,7 +774,7 @@ local function layoutFixture()
             system(3,4,{4,6,10,11}), system(3,5,{10,11,13}),
             system(29,1,{0,2,3,4,5,6}), system(29,2,{0,2,3,4,5,6}), system(29,3,{0,2,3,4,5,6}),
             system(8,nil,{0,1,2,3}), system(20,1,{6}), system(20,2,{6}), system(20,3,{6}),
-            system(20,4,{6}), system(9,nil,{})}}
+            system(20,4,{6}), system(9,nil,{}), system(12,1,{0}), system(12,2,{0})}}
     local preset = {layoutName = "Preset", layoutType = 0, interfaceStyle = 1, systems = {}}
     local all = {preset, active}
     local raw = {layouts = {active}, activeLayout = 2}
@@ -723,7 +783,7 @@ local function layoutFixture()
     local calls = {}
     local api = {
         GetLayouts = function() return raw end,
-        IsValidLayoutName = function(name) return name == "Wyrmwork Deck Forge" end,
+        IsValidLayoutName = function(name) return name == "Wyrmwork Deck Steel" end,
         SaveLayouts = function(payload) calls.save = payload end,
         OnLayoutAdded = function(index, activate, imported) calls.add = {index, activate, imported} end,
     }
@@ -740,12 +800,15 @@ function tests.deck_layout_is_a_detached_character_copy()
     assert(saved.activeLayout == 2 and #saved.layouts == 3)
     assert(saved.layouts[2] ~= active and saved.layouts[2].systems[1] ~= active.systems[1])
     local layout = saved.layouts[3]
-    assert(layout.layoutName == "Wyrmwork Deck Forge" and layout.layoutType == 2)
+    assert(layout.layoutName == "Wyrmwork Deck Steel" and layout.layoutType == 2)
     assert(calls.add[1] == 3 and calls.add[2] and calls.add[3])
     local sys = layout.systems
-    assert(sys[1].anchorInfo.offsetY == 68 and sys[1].settings[1].value == 1)
-    assert(sys[2].anchorInfo.offsetX == -108 and sys[3].anchorInfo.offsetX == 108)
+    assert(sys[1].anchorInfo.offsetY == 76 and sys[1].settings[1].value == 1)
+    assert(sys[2].anchorInfo.offsetX == -88 and sys[3].anchorInfo.offsetX == 88)
     assert(sys[2].anchorInfo.offsetY == 330 and sys[3].anchorInfo.offsetY == 330)
+    assert(sys[15].anchorInfo.offsetY == 8 and sys[16].anchorInfo.offsetY == 30)
+    assert(sys[15].settings[1].value == 8 and sys[16].settings[1].value == 8)
+    assert(sys[9].anchorInfo.offsetY == 51)
     assert(sys[14].anchorInfo.offsetX == -12 and sys[14].anchorInfo.point == "TOPRIGHT")
     assert(sys[4].settings[1].value == 1 and sys[4].anchorInfo.relativeTo == "CompactRaidFrameManager")
     assert(sys[6].anchorInfo.relativeTo == "PlayerFrame" and sys[6].anchorInfo.offsetY == -10)
@@ -771,7 +834,7 @@ end
 
 function tests.deck_layout_never_overwrites_own_or_other_layout()
     local ns, _, active, all, raw, calls = layoutFixture()
-    active.layoutName = "wyrmwork deck forge"
+    active.layoutName = "wyrmwork deck steel"
     assert(not ns:InstallDeckLayout() and not calls.save)
     active.layoutName = "My gamepad"
     active.interfaceStyle = 0
@@ -789,7 +852,7 @@ function tests.forge_layout_preserves_previous_wyrmwork_deck()
     assert(ns:InstallDeckLayout())
     assert(#all == 2 and raw.layouts[1] == active)
     assert(calls.save.layouts[2].layoutName == "Wyrmwork Deck")
-    assert(calls.save.layouts[3].layoutName == "Wyrmwork Deck Forge")
+    assert(calls.save.layouts[3].layoutName == "Wyrmwork Deck Steel")
 end
 
 function tests.deck_layout_keeps_native_viewers_when_wyrmwork_cooldowns_disabled()

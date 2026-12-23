@@ -1,5 +1,5 @@
 -- Original borders for native Forever compact units, chat, raid manager and swing timers.
--- Only our own textures change; never mutate a native frame, its fields or bindings.
+-- Native positions, visibility, fields and bindings remain untouched.
 local _, WA = ...
 
 local function visible(frame)
@@ -51,12 +51,12 @@ end
 
 -- Nine-slice atlas: corners stay square; only the straight middle of each edge stretches.
 -- The native background, input glyph, controls, text and focus remain above this art.
-local function makeBorder(frame, layer, corner, padding)
+local function makeBorder(frame, layer, corner, padding, file, fraction)
     padding = padding or 0
     local pieces, complete = {}, true
-    local c = 30 / 256
+    local c = fraction or 30 / 256
     local function piece(l, r, t, b)
-        local asset = WA:NewOriginal(frame, "forged-border", layer, l, r, b, 1)
+        local asset = WA:NewOriginal(frame, file or "forged-border", layer, l, r, b, 1)
         asset.texture:SetTexCoord(l, r, t, b)
         table.insert(pieces, asset)
         complete = complete and not not asset.loaded
@@ -90,35 +90,21 @@ local function showBorder(border, enabled)
     end
 end
 
--- The Forever action bar style resizes the standard bar from 208x68 to 266x86
--- during modifier expansion. Anchor to its edges, not individual buttons that
--- can move into flyouts. No geometry reads or combat callbacks are required.
--- Source: ActionBarTemplates.xml, ActionBarStyles.lua, PageUnit.lua, ActionBar.lua.
-local function makeNests(bar)
-    local pair = {}
-    for i = 1, 2 do
-        local left = i == 1
-        local asset = WA:NewOriginal(bar, "forged-nest", "BACKGROUND", 0, 1, 192 / 256, 1)
-        local tex = asset.texture
-        tex:SetPoint("TOPLEFT", bar, left and "TOPLEFT" or "TOP", left and -10 or 1, 9)
-        tex:SetPoint("BOTTOMRIGHT", bar, left and "BOTTOM" or "BOTTOMRIGHT", left and -1 or 10, -9)
-        pair[i] = asset
-    end
-    return pair
-end
-
--- All native compact page anchors converge on BottomCenteredAnchor. Attach a
--- single fixed shell to the PageUnit, not a bar that disappears on modifier
--- change. Both native states fit inside it; the bar children render above it.
--- No hooks or combat-time texture mutations are needed.
+-- A BACKGROUND-strata child, not a texture on the higher-level PageUnit,
+-- keeps the shell behind both the unmodified and modifier action bars.
+-- Missing art leaves native icons alone rather than falling back to an overlay.
 local function makeShell(page, anchor)
     local pair = {}
+    local backing = CreateFrame("Frame", nil, page)
+    backing:SetFrameStrata("BACKGROUND")
+    backing:SetFrameLevel(0)
+    backing:SetAllPoints(anchor)
     for i = 1, 2 do
-        local asset = WA:NewOriginal(page, "forged-iron-diamond", "BACKGROUND", 0, 1, 192 / 256, 1)
+        local asset = WA:NewOriginal(backing, "forged-iron-diamond", "BACKGROUND", 0, 1, 192 / 256, 1)
         WA:PlaceOriginal(asset, 146, 108, "CENTER", anchor, "CENTER", i == 1 and -69 or 69, -1)
         pair[i] = asset
     end
-    return pair
+    return pair, backing
 end
 
 function WA:RefreshNests()
@@ -130,36 +116,17 @@ function WA:RefreshNests()
     local enabled = not issecretvalue(compact) and compact == true
     local shell = self.extras.shell
     if enabled and page.BottomCenteredAnchor and not shell then
-        shell = makeShell(page, page.BottomCenteredAnchor)
+        shell, self.extras.shellFrame = makeShell(page, page.BottomCenteredAnchor)
         self.extras.shell = shell
     end
     local hasShell = shell and shell[1].loaded and shell[2].loaded
     if shell then
         for _, asset in ipairs(shell) do self:ShowOriginal(asset, enabled and hasShell) end
     end
-    -- Only if the new sheet failed to load, use the previous native bar-specific
-    -- nests on standard pageable bars. Do not remove any native backgrounds.
-    local fallback = enabled and not hasShell
-    for _, key in ipairs({"TopCenteredAnchor", "LeftCenteredAnchor", "RightCenteredAnchor",
-        "BottomCenteredAnchor"}) do
-        local anchor = page[key]
-        local bar = anchor and anchor.Bar
-        if bar and bar.Left and bar.Right then
-            local pair = self.extras.nests[bar]
-            if fallback and not pair then
-                pair = makeNests(bar)
-                self.extras.nests[bar] = pair
-            end
-            if pair then
-                local complete = fallback and pair[1].loaded and pair[2].loaded
-                for _, asset in ipairs(pair) do self:ShowOriginal(asset, complete) end
-            end
-        end
-    end
 end
 
 function WA:CreateExtras()
-    self.extras = { units = {}, borders = {}, swings = {}, nests = {} }
+    self.extras = { units = {}, borders = {}, swings = {}, details = {}, grading = {}, nests = {} }
     -- Native groups are pooled and may only be created on joining a group. Poll
     -- our own frame, out of combat, to discover newly created native buttons.
     local watcher = CreateFrame("Frame")
@@ -175,18 +142,99 @@ function WA:CreateExtras()
     self.extras.watcher = watcher
 end
 
-local function addBorder(extras, frame, layer, size, alpha, padding)
+local function addBorder(extras, frame, layer, size, alpha, padding, file, fraction)
     if frame and not extras.borders[frame] then
-        local border = makeBorder(frame, layer, size, padding)
+        local border = makeBorder(frame, layer, size, padding, file, fraction)
         extras.borders[frame] = border
         if alpha then
-            border.background = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+            border.background = frame:CreateTexture(nil, "BACKGROUND", nil, 0)
             local inset = padding or 0
             border.background:SetPoint("TOPLEFT", frame, "TOPLEFT", -inset, inset)
             border.background:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", inset, -inset)
             border.background:SetColorTexture(0.035, 0.030, 0.027, alpha)
         end
         showBorder(border, true)
+    end
+end
+
+-- Do not touch forbidden nameplates or secure target aura children. Decorative
+-- regions are attached only outside combat to public, non-forbidden frames.
+local function accessible(frame)
+    if issecretvalue(frame) or not frame then return false end
+    local forbidden = frame:IsForbidden()
+    return not issecretvalue(forbidden) and not forbidden
+end
+
+local function detail(extras, frame, anchor, file, x, y, layer)
+    if not accessible(frame) or issecretvalue(anchor) or not anchor or extras.details[frame] then return end
+    local trim = WA:NewOriginal(frame, file, layer or "BACKGROUND", 0, 1, 1, 1)
+    trim.texture:SetPoint("TOPLEFT", anchor, "TOPLEFT", -x, y)
+    trim.texture:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", x, -y)
+    extras.details[frame] = trim
+    WA:ShowOriginal(trim, true)
+end
+
+-- Only two static decorative native regions are colour graded, never the
+-- actual progress, status, text, cooldown or selection. Restore the original
+-- RGB when switching themes, and refuse forbidden/protected parents.
+local function gradeNative(extras, frame, region, art)
+    if not accessible(frame) or not accessible(region) or not art or not art.loaded then return end
+    local protected = frame:IsProtected()
+    if issecretvalue(protected) or protected then return end
+    local entry = extras.grading[region]
+    if not entry then
+        local r, g, b, a = region:GetVertexColor()
+        if not (number(r) and number(g) and number(b) and number(a)) then return end
+        entry = { r, g, b, a }
+        extras.grading[region] = entry
+    end
+    local active = WA:GetTheme() == WA.THEMES[1]
+    if active ~= entry.active then
+        if active then
+            region:SetVertexColor(entry[1] * 0.42, entry[2] * 0.37, entry[3] * 0.30, entry[4])
+        else
+            region:SetVertexColor(entry[1], entry[2], entry[3], entry[4])
+        end
+        entry.active = active
+    end
+end
+
+local function aura(extras, frame)
+    if accessible(frame) then detail(extras, frame, frame.Icon, "forged-suite-aura", 3, 3) end
+end
+
+local function refreshCombatArt(extras)
+    for _, key in ipairs({"BuffFrame", "DebuffFrame"}) do
+        local frame = _G[key]
+        if accessible(frame) and not issecretvalue(frame.auraFrames) then
+            for _, button in ipairs(frame.auraFrames or {}) do
+                if accessible(button) and not issecretvalue(button.isAuraAnchor) and not button.isAuraAnchor then
+                    aura(extras, button)
+                end
+            end
+        end
+    end
+    if not C_NamePlate then return end
+    local plates = C_NamePlate.GetNamePlates()
+    if issecretvalue(plates) or not plates then return end
+    for _, plate in ipairs(plates) do
+        if accessible(plate) and accessible(plate.UnitFrame) then
+            local unit = plate.UnitFrame
+            local bars = unit.HealthBarsContainer
+            if accessible(bars) then
+                local health = bars.healthBar
+                detail(extras, health, health, "forged-suite-nameplate", 7, 3)
+            end
+            local auras = unit.AurasFrame
+            if accessible(auras) then
+                for _, key in ipairs({"DebuffListFrame", "BuffListFrame", "CrowdControlListFrame"}) do
+                    local list = auras[key]
+                    if accessible(list) then
+                        for _, button in ipairs({list:GetChildren()}) do aura(extras, button) end
+                    end
+                end
+            end
+        end
     end
 end
 
@@ -206,17 +254,22 @@ function WA:RefreshExtras()
         local chat = _G["ChatFrame" .. i]
         if chat then
             -- Give native text breathing room; the native tabs and input preserve focus.
-            addBorder(extras, chat, "BORDER", 10, 0.78, 7)
-            addBorder(extras, _G["ChatFrame" .. i .. "Tab"], "BACKGROUND", 6)
-            addBorder(extras, chat.editBox, "BACKGROUND", 6, 0.72)
+            addBorder(extras, chat, "BACKGROUND", 16, 0.92, 12, "forged-suite-chat", 46 / 256)
+            addBorder(extras, _G["ChatFrame" .. i .. "Tab"], "BACKGROUND", 8, 0.8, 2)
+            addBorder(extras, chat.editBox, "BACKGROUND", 8, 0.92, 2)
         end
     end
     -- Mainline StatusTrackingBar.xml declares these two native containers.
     -- Preserve bar fill, segments, fade, text and tooltips; add only thin exterior edging.
     local tracking = _G.StatusTrackingBarManager
     if tracking then
-        addBorder(extras, tracking.MainStatusTrackingBarContainer, "BORDER", 4)
-        addBorder(extras, tracking.SecondaryStatusTrackingBarContainer, "BORDER", 4)
+        local main, secondary = tracking.MainStatusTrackingBarContainer, tracking.SecondaryStatusTrackingBarContainer
+        detail(extras, main, main, "forged-suite-xp", 8, 5, "BORDER")
+        detail(extras, secondary, secondary, "forged-suite-xp", 8, 5, "BORDER")
+        if accessible(main) then gradeNative(extras, main, main.BarFrameTexture, extras.details[main]) end
+        if accessible(secondary) then
+            gradeNative(extras, secondary, secondary.BarFrameTexture, extras.details[secondary])
+        end
     end
     local manager = _G.CompactRaidFrameManager
     if manager then
@@ -226,12 +279,15 @@ function WA:RefreshExtras()
     for _, key in ipairs({"SwingTimerMainHandFrame", "SwingTimerOffHandFrame", "SwingTimerRangedFrame"}) do
         local frame = _G[key]
         if frame and not extras.swings[frame] then
-            local trim = self:NewOriginal(frame, "forged-row", "BORDER", 0, 384 / 512, 52 / 64, 1)
-            trim.texture:SetAllPoints(frame)
+            local trim = self:NewOriginal(frame, "forged-suite-swing", "BACKGROUND", 0, 1, 1, 1)
+            trim.texture:SetPoint("TOPLEFT", frame, "TOPLEFT", -3, 2)
+            trim.texture:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 3, -2)
             extras.swings[frame] = trim
             self:ShowOriginal(trim, true)
         end
+        if accessible(frame) then gradeNative(extras, frame, frame.Border, extras.swings[frame]) end
     end
+    refreshCombatArt(extras)
 end
 
 function WA:ApplyExtras()
@@ -239,6 +295,7 @@ function WA:ApplyExtras()
     self:RefreshExtras()
     for _, trim in pairs(self.extras.units) do self:ShowOriginal(trim, true) end
     for _, trim in pairs(self.extras.swings) do self:ShowOriginal(trim, true) end
+    for _, trim in pairs(self.extras.details) do self:ShowOriginal(trim, true) end
     for _, border in pairs(self.extras.borders) do showBorder(border, true) end
 end
 
