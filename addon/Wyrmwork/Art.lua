@@ -22,6 +22,19 @@ local STONE = "Interface\\FrameGeneral\\UI-Background-Rock"
 local TEST_ART = "Interface\\AddOns\\Wyrmwork\\Textures\\dragon-test.tga"
 local TEST_SECONDS = 15
 
+-- Our own soft-edged shape, tinted black. A little larger than the plate area.
+local FADE = "Interface\\AddOns\\Wyrmwork\\Textures\\crossbar-fade.tga"
+local FADE_SCALE = 1.2
+
+-- Blizzard's art that ours will sit around. Its size is only known in the game.
+local MEASURE = {
+    { "player", "UI-HUD-UnitFrame-Player-PortraitOn" },
+    { "target", "UI-HUD-UnitFrame-Target-PortraitOn" },
+    { "level badge", "UI-HUD-UnitFrame-SmallCircle" },
+    { "minimap", "UI-HUD-Minimap-Frame" },
+    { "day and night", "UI-HUD-Minimap-Frame-Cycle" },
+}
+
 local CHECK = {
     { "gryphons", "gryphonLeft", "gryphonRight" },
     { "wyverns", "wyvernLeft", "wyvernRight" },
@@ -53,6 +66,7 @@ function WA:Report()
     end
     if self.plate then
         table.insert(self.plate.hasStone and found or missing, "stone")
+        table.insert(self.plate.hasFade and found or missing, "crossbar fade")
     end
     print("|cffc79c6eWyrmwork|r found: " .. (#found > 0 and table.concat(found, ", ") or "none"))
     print("|cffc79c6eWyrmwork|r missing: " .. (#missing > 0 and table.concat(missing, ", ") or "none"))
@@ -60,6 +74,12 @@ function WA:Report()
     local width, height = GetPhysicalScreenSize()
     print(("|cffc79c6eWyrmwork|r game %s (%s), screen %dx%d, UI scale %.2f"):format(
         version, build, width, height, UIParent:GetEffectiveScale()))
+    local sizes = {}
+    for _, art in ipairs(MEASURE) do
+        local info = C_Texture.GetAtlasInfo(art[2])
+        table.insert(sizes, art[1] .. " " .. (info and ("%dx%d"):format(info.width, info.height) or "missing"))
+    end
+    print("|cffc79c6eWyrmwork|r sizes: " .. table.concat(sizes, ", "))
     if not self.plate then
         print("|cffc79c6eWyrmwork|r gamepad crossbar not found, so the bar art can't show.")
     end
@@ -96,6 +116,10 @@ function WA:Create()
         local plate = CreateFrame("Frame", nil, bar)
         plate:SetFrameStrata("LOW")
         self.anchor = bar.PageUnit or bar
+        plate.fade = plate:CreateTexture(nil, "BACKGROUND", nil, -1)
+        plate.fade:SetPoint("CENTER")
+        plate.hasFade = plate.fade:SetTexture(FADE)
+        plate.fade:SetVertexColor(0, 0, 0)
         -- The metal art may have a dark middle, so the stone goes on top of it.
         plate.metal = plate:CreateTexture(nil, "BACKGROUND")
         plate.metal:SetAllPoints()
@@ -127,6 +151,9 @@ local function applyPlate(plate, anchor, db)
     plate:ClearAllPoints()
     plate:SetPoint("CENTER", anchor, "CENTER", 0, db.plateOffset)
     plate.stone:SetShown(db.stone)
+    plate.fade:SetSize(db.plateWidth * FADE_SCALE, db.plateHeight * FADE_SCALE)
+    plate.fade:SetAlpha(db.fade / 100)
+    plate.fade:SetShown(plate.hasFade and db.fade > 0)
     setArt(plate.bronze, "bronze", db.bronze)
     setArt(plate.metal, "metal", db.metal and not plate.bronze:IsShown())
 
