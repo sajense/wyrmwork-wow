@@ -515,25 +515,32 @@ end
 
 function tests.original_forge_is_default_and_fallback_stays_available()
     local ns, set, _, _, game = load({}, true, nil, false, false, true)
-    assert(ns.plate.forgedLeft.texture.shown and ns.plate.forgedRight.texture.shown)
-    assert(ns.plate.forgedCradle.texture.shown and not ns.plate.fade.shown)
+    assert(ns.plate.ironFoundation.texture.shown and not ns.plate.forgedLeft.texture.shown)
+    assert(not ns.plate.forgedCradle.texture.shown and not ns.plate.fade.shown)
     assert(not ns.plate.housingLeft.steel.shown and not ns.plate.dragonLeft.steel.shown)
-    assert(ns.hud.playerOriginal.texture.shown and ns.hud.mapOriginal.texture.shown)
+    assert(ns.hud.playerIron.texture.shown and ns.hud.mapIron.texture.shown)
     assert(not ns.hud.playerPiece.steel.shown and not ns.hud.mapPiece.steel.shown)
     cast(game, 2, "real")
     assert(ns.Cooldowns.rows[1].original.texture.shown and not ns.Cooldowns.rows[1].trim.steel.shown)
     set.theme(2)
-    assert(not ns.plate.forgedCradle.texture.shown and ns.plate.housingLeft.steel.shown)
-    assert(not ns.hud.playerOriginal.texture.shown and ns.hud.playerPiece.steel.shown)
+    assert(not ns.plate.ironFoundation.texture.shown and ns.plate.housingLeft.steel.shown)
+    assert(not ns.hud.playerIron.texture.shown and ns.hud.playerPiece.steel.shown)
     set.theme(5)
-    assert(not ns.plate.forgedLeft.texture.shown and not ns.hud.mapOriginal.texture.shown)
+    assert(not ns.plate.ironFoundation.texture.shown and not ns.hud.mapIron.texture.shown)
 end
 
 function tests.original_asset_missing_uses_previous_safe_art()
-    local file = "Interface\\AddOns\\Wyrmwork\\Textures\\forged-cradle.tga"
-    local ns = load({[file] = true}, true, nil, false, false, true)
+    local base = "Interface\\AddOns\\Wyrmwork\\Textures\\"
+    local ns = load({[base .. "forged-iron-foundation.tga"] = true}, true, nil, false, false, true)
+    assert(not ns.plate.ironFoundation.texture.shown and ns.plate.forgedLeft.texture.shown)
+    assert(ns.plate.forgedCradle.texture.shown and not ns.plate.dragonLeft.steel.shown)
+    ns = load({
+        [base .. "forged-iron-foundation.tga"] = true, [base .. "forged-cradle.tga"] = true,
+        [base .. "forged-iron-unit.tga"] = true, [base .. "forged-iron-map.tga"] = true,
+    }, true, nil, false, false, true)
     assert(not ns.plate.forgedLeft.texture.shown and not ns.plate.forgedCradle.texture.shown)
     assert(ns.plate.dragonLeft.steel.shown and ns.plate.housingLeft.steel.shown)
+    assert(ns.hud.playerOriginal.texture.shown and ns.hud.mapOriginal.texture.shown)
 end
 
 function tests.native_group_roster_gets_art_and_cooldowns_move_without_mutation()
@@ -580,15 +587,22 @@ function tests.drawers_chat_and_swing_art_uses_native_visibility()
     assert(not ns.extras.borders[chat].pieces[1].texture.shown and not ns.extras.swings[swing].texture.shown)
 end
 
-function tests.compact_nests_follow_native_bar_edges_and_defer_changes()
+function tests.compact_shell_survives_modifier_changes_and_defers_art_changes()
     local ns, set, _, _, game = load({}, true, nil, false, false, true)
-    local bar = game.page.BottomCenteredAnchor.Bar
-    local pair = ns.extras.nests[bar]
+    local pair = ns.extras.shell
+    local page = game.page
     assert(pair[1].texture.shown and pair[2].texture.shown)
-    assert(pair[1].texture.point[2] == bar and pair[1].texture.point[3] == "BOTTOM")
-    assert(pair[2].texture.point[2] == bar and pair[2].texture.point[3] == "BOTTOMRIGHT")
-    assert(not bar.point and not bar.Left.point and not bar.Right.point)
+    assert(pair[1].texture.point[2] == page.BottomCenteredAnchor and pair[1].texture.width == 146)
+    assert(pair[1].texture.point[4] == -69 and pair[2].texture.point[4] == 69)
+    assert(not next(ns.extras.nests))
+    local top, right = page.TopCenteredAnchor.Bar, page.RightCenteredAnchor.Bar
+    top.shown, right.shown = true, false
     game.combat = true
+    -- Simulate native modifier/override visibility changes in combat.
+    top.shown, right.shown = false, true
+    ns.extras.watcher.OnUpdate(nil, 0.6)
+    assert(pair[1].texture.shown and pair[2].texture.shown and ns.extras.shell == pair)
+    assert(not top.shown and right.shown and not right.point)
     game.compact = false
     ns.extras.watcher.OnUpdate(nil, 0.6)
     assert(pair[1].texture.shown)
@@ -602,22 +616,68 @@ function tests.compact_nests_follow_native_bar_edges_and_defer_changes()
     assert(not pair[2].texture.shown)
 end
 
-function tests.nest_asset_missing_keeps_native_buttons_and_existing_forge()
-    local file = "Interface\\AddOns\\Wyrmwork\\Textures\\forged-nest.tga"
-    local ns, _, _, _, game = load({[file] = true}, true, nil, false, false, true)
+function tests.iron_shell_missing_uses_bar_specific_nests()
+    local base = "Interface\\AddOns\\Wyrmwork\\Textures\\"
+    local ns, _, _, _, game = load({[base .. "forged-iron-diamond.tga"] = true},
+        true, nil, false, false, true)
     local bar = game.page.BottomCenteredAnchor.Bar
     local pair = ns.extras.nests[bar]
+    assert(pair[1].texture.shown and pair[2].texture.shown)
+    assert(pair[1].texture.point[2] == bar and pair[1].texture.point[3] == "BOTTOM")
+    assert(not ns.extras.shell[1].texture.shown and bar.shown)
+    ns, _, _, _, game = load({[base .. "forged-iron-diamond.tga"] = true, [base .. "forged-nest.tga"] = true},
+        true, nil, false, false, true)
+    pair = ns.extras.nests[game.page.BottomCenteredAnchor.Bar]
     assert(not pair[1].texture.shown and not pair[2].texture.shown)
-    assert(bar.shown and ns.plate.forgedLeft.texture.shown)
+    assert(ns.plate.ironFoundation.texture.shown)
 end
 
-function tests.baked_steel_is_not_double_tinted_and_dragons_are_smaller()
-    local ns = load({}, true, nil, false, false, true)
-    assert(ns.plate.forgedLeft.texture.colour[1] == 1)
-    assert(ns.plate.forgedLeft.texture.width < 125)
-    assert(ns.hud.playerOriginal.texture.colour[1] == 1)
-    assert(ns.hud.mapOriginal.texture.colour[1] == 1)
+function tests.iron_assets_do_not_double_tint_and_leave_native_dimensions_alone()
+    local ns, set = load({}, true, nil, false, false, true)
+    assert(ns.plate.ironFoundation.texture.colour[1] == 1)
+    assert(ns.plate.ironFoundation.texture.width > 500 and ns.plate.ironFoundation.texture.height < 95)
+    assert(ns.hud.playerIron.texture.colour[1] == 1 and ns.hud.mapIron.texture.colour[1] == 1)
+    assert(ns.hud.targetIron.texture.mirrored and not ns.hud.playerIron.texture.mirrored)
     assert(ns.hud.player.width == 232 and ns.hud.map.width == 198)
+    set.gryphons(false)
+    assert(not ns.plate.ironFoundation.texture.shown and ns.plate.forgedCradle.texture.shown)
+    set.gryphons(true)
+    assert(ns.plate.ironFoundation.texture.shown)
+end
+
+function tests.iron_textures_are_uncompressed_rgba_with_clear_native_windows()
+    local function read(name, w, h)
+        local file = assert(io.open("addon/Wyrmwork/Textures/" .. name .. ".tga", "rb"))
+        local data = file:read("*a")
+        file:close()
+        local a, b, c, d, depth, descriptor = data:byte(13, 18)
+        assert(a + 256 * b == w and c + 256 * d == h)
+        assert(data:byte(3) == 2 and depth == 32 and descriptor % 16 == 8)
+        assert(#data == 18 + w * h * 4)
+        local function alpha(x, y)
+            if math.floor(descriptor / 32) % 2 == 0 then y = h - 1 - y end
+            return data:byte(22 + (y * w + x) * 4)
+        end
+        local opaque = false
+        for y = 0, h - 1, 4 do
+            for x = 0, w - 1, 4 do
+                if alpha(x, y) > 200 then opaque = true end
+            end
+        end
+        assert(opaque)
+        return alpha
+    end
+    local foundation = read("forged-iron-foundation", 1024, 128)
+    local diamond = read("forged-iron-diamond", 256, 256)
+    local unit = read("forged-iron-unit", 512, 256)
+    local map = read("forged-iron-map", 512, 512)
+    assert(foundation(1000, 64) == 0 and diamond(128, 230) == 0)
+    assert(unit(132, 126) == 0 and unit(300, 128) == 0)
+    for y = 60, 452, 8 do
+        for x = 60, 452, 8 do
+            if (x - 256)^2 + (y - 256)^2 < 197^2 then assert(map(x, y) == 0) end
+        end
+    end
 end
 
 -- Real Forever enum names and raw settings, but isolated mock layouts.
@@ -627,7 +687,7 @@ local function layoutFixture()
     E.EditModeLayoutType = {Preset = 0, Account = 1, Character = 2}
     E.InputDeviceInterfaceType = {Gamepad = 1, Mkb = 0}
     E.EditModeSystem = {GamepadMainActionBar = 30, UnitFrame = 3, SwingTimer = 29,
-        ChatFrame = 8, CooldownViewer = 20}
+        ChatFrame = 8, CooldownViewer = 20, Minimap = 9}
     E.EditModeUnitFrameSystemIndices = {Player = 1, Target = 2, Party = 4, Raid = 5}
     E.EditModeUnitFrameSetting = {UseRaidStylePartyFrames = 4, UseHorizontalGroups = 6,
         FrameWidth = 10, FrameHeight = 11, RaidGroupDisplayType = 13}
@@ -654,7 +714,7 @@ local function layoutFixture()
             system(3,4,{4,6,10,11}), system(3,5,{10,11,13}),
             system(29,1,{0,2,3,4,5,6}), system(29,2,{0,2,3,4,5,6}), system(29,3,{0,2,3,4,5,6}),
             system(8,nil,{0,1,2,3}), system(20,1,{6}), system(20,2,{6}), system(20,3,{6}),
-            system(20,4,{6})}}
+            system(20,4,{6}), system(9,nil,{})}}
     local preset = {layoutName = "Preset", layoutType = 0, interfaceStyle = 1, systems = {}}
     local all = {preset, active}
     local raw = {layouts = {active}, activeLayout = 2}
@@ -663,7 +723,7 @@ local function layoutFixture()
     local calls = {}
     local api = {
         GetLayouts = function() return raw end,
-        IsValidLayoutName = function(name) return name == "Wyrmwork Deck" end,
+        IsValidLayoutName = function(name) return name == "Wyrmwork Deck Forge" end,
         SaveLayouts = function(payload) calls.save = payload end,
         OnLayoutAdded = function(index, activate, imported) calls.add = {index, activate, imported} end,
     }
@@ -680,14 +740,17 @@ function tests.deck_layout_is_a_detached_character_copy()
     assert(saved.activeLayout == 2 and #saved.layouts == 3)
     assert(saved.layouts[2] ~= active and saved.layouts[2].systems[1] ~= active.systems[1])
     local layout = saved.layouts[3]
-    assert(layout.layoutName == "Wyrmwork Deck" and layout.layoutType == 2)
+    assert(layout.layoutName == "Wyrmwork Deck Forge" and layout.layoutType == 2)
     assert(calls.add[1] == 3 and calls.add[2] and calls.add[3])
     local sys = layout.systems
     assert(sys[1].anchorInfo.offsetY == 68 and sys[1].settings[1].value == 1)
-    assert(sys[2].anchorInfo.offsetX == -170 and sys[3].anchorInfo.offsetX == 170)
+    assert(sys[2].anchorInfo.offsetX == -108 and sys[3].anchorInfo.offsetX == 108)
+    assert(sys[2].anchorInfo.offsetY == 330 and sys[3].anchorInfo.offsetY == 330)
+    assert(sys[14].anchorInfo.offsetX == -12 and sys[14].anchorInfo.point == "TOPRIGHT")
     assert(sys[4].settings[1].value == 1 and sys[4].anchorInfo.relativeTo == "CompactRaidFrameManager")
-    assert(sys[6].anchorInfo.relativeTo == "PlayerFrame" and sys[6].anchorInfo.offsetY == -8)
-    assert(sys[8].anchorInfo.offsetY == -48 and sys[8].settings[2].value == 1)
+    assert(sys[6].anchorInfo.relativeTo == "PlayerFrame" and sys[6].anchorInfo.offsetY == -10)
+    assert(sys[8].anchorInfo.offsetY == -46 and sys[8].settings[2].value == 1)
+    assert(sys[6].settings[1].value == 4)
     assert(sys[9].settings[1].value == 2 and sys[9].settings[2].value == 50)
     assert(sys[10].settings[1].value == 2 and sys[11].settings[1].value == 2)
     assert(sys[12].settings[1].value == 0 and sys[13].settings[1].value == 0)
@@ -708,7 +771,7 @@ end
 
 function tests.deck_layout_never_overwrites_own_or_other_layout()
     local ns, _, active, all, raw, calls = layoutFixture()
-    active.layoutName = "wyrmwork deck"
+    active.layoutName = "wyrmwork deck forge"
     assert(not ns:InstallDeckLayout() and not calls.save)
     active.layoutName = "My gamepad"
     active.interfaceStyle = 0
@@ -718,6 +781,15 @@ function tests.deck_layout_never_overwrites_own_or_other_layout()
     raw.layouts[2] = all[3]
     _G.Constants.EditModeConsts.EditModeMaxLayoutsPerType = 1
     assert(not ns:InstallDeckLayout() and not calls.save)
+end
+
+function tests.forge_layout_preserves_previous_wyrmwork_deck()
+    local ns, _, active, all, raw, calls = layoutFixture()
+    active.layoutName = "Wyrmwork Deck"
+    assert(ns:InstallDeckLayout())
+    assert(#all == 2 and raw.layouts[1] == active)
+    assert(calls.save.layouts[2].layoutName == "Wyrmwork Deck")
+    assert(calls.save.layouts[3].layoutName == "Wyrmwork Deck Forge")
 end
 
 function tests.deck_layout_keeps_native_viewers_when_wyrmwork_cooldowns_disabled()

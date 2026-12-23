@@ -29,7 +29,11 @@ local function unitTrim(container, mirrored)
     WA:PlaceTintedPiece(piece, UNIT_W, UNIT_H, "CENTER", container, "CENTER")
     local original = WA:NewOriginal(container, "forged-unit", "BACKGROUND", left, right, 200 / 256, 3)
     WA:PlaceOriginal(original, UNIT_W, UNIT_H, "CENTER", container, "CENTER")
-    return piece, original
+    -- A larger dark steel silhouette surrounds the exact native content windows.
+    local iron = WA:NewOriginal(container, "forged-iron-unit", "BACKGROUND", mirrored and 1 or 0,
+        mirrored and 0 or 1, 1, 3)
+    WA:PlaceOriginal(iron, 256, 128, "CENTER", container, "CENTER")
+    return piece, original, iron
 end
 
 function WA:CreateHUD()
@@ -38,8 +42,8 @@ function WA:CreateHUD()
     self.hud = hud
     hud.player = _G.PlayerFrame and _G.PlayerFrame.PlayerFrameContainer
     hud.target = _G.TargetFrame and _G.TargetFrame.TargetFrameContainer
-    hud.playerPiece, hud.playerOriginal = unitTrim(hud.player, false)
-    hud.targetPiece, hud.targetOriginal = unitTrim(hud.target, true)
+    hud.playerPiece, hud.playerOriginal, hud.playerIron = unitTrim(hud.player, false)
+    hud.targetPiece, hud.targetOriginal, hud.targetIron = unitTrim(hud.target, true)
 
     hud.map = _G.Minimap
     local backdrop = _G.MinimapBackdrop
@@ -50,6 +54,8 @@ function WA:CreateHUD()
         self:PlaceTintedPiece(hud.mapPiece, MAP_TEXTURE, MAP_TEXTURE, "CENTER", hud.map, "CENTER")
         hud.mapOriginal = self:NewOriginal(backdrop, "forged-map", "OVERLAY", 0, 1, 1, 3)
         self:PlaceOriginal(hud.mapOriginal, MAP_TEXTURE, MAP_TEXTURE, "CENTER", hud.map, "CENTER")
+        hud.mapIron = self:NewOriginal(backdrop, "forged-iron-map", "OVERLAY", 0, 1, 1, 3)
+        self:PlaceOriginal(hud.mapIron, MAP_TEXTURE, MAP_TEXTURE, "CENTER", hud.map, "CENTER")
     end
     -- The Forever minimap uses this registry to rebuild its fixed/rotating compass.
     local registry = _G.CVarCallbackRegistry
@@ -65,29 +71,32 @@ local function fixedMap()
     return not issecretvalue(rotating) and rotating == false
 end
 
-local function apply(piece, original, enabled, opacity, frame, width, height)
+local function apply(piece, original, iron, enabled, opacity, frame, width, height)
     if not piece then return end
     -- Fail closed on an unfamiliar native frame layout; no stretching over controls.
     local valid = enabled and opacity > 0 and fits(frame, width, height)
-    local applied = WA:ShowOriginal(original, valid, opacity / 100)
-    WA:ShowTintedPiece(piece, valid and not applied, opacity / 100)
+    local applied = WA:ShowOriginal(iron, valid, opacity / 100)
+    local fallback = WA:ShowOriginal(original, valid and not applied, opacity / 100)
+    WA:ShowTintedPiece(piece, valid and not applied and not fallback, opacity / 100)
 end
 
 function WA:ApplyHUD()
     local hud, db = self.hud, self.db
     if not hud then return end
-    apply(hud.playerPiece, hud.playerOriginal, db.playerTrim, db.unitTrimOpacity, hud.player, UNIT_W, UNIT_H)
-    apply(hud.targetPiece, hud.targetOriginal, db.targetTrim, db.unitTrimOpacity, hud.target, UNIT_W, UNIT_H)
-    apply(hud.mapPiece, hud.mapOriginal, db.minimapTrim and fixedMap(), db.minimapTrimOpacity,
+    apply(hud.playerPiece, hud.playerOriginal, hud.playerIron, db.playerTrim, db.unitTrimOpacity,
+        hud.player, UNIT_W, UNIT_H)
+    apply(hud.targetPiece, hud.targetOriginal, hud.targetIron, db.targetTrim, db.unitTrimOpacity,
+        hud.target, UNIT_W, UNIT_H)
+    apply(hud.mapPiece, hud.mapOriginal, hud.mapIron, db.minimapTrim and fixedMap(), db.minimapTrimOpacity,
         hud.map, MAP_DIAMETER, MAP_DIAMETER)
 end
 
-local function report(label, frame, piece, original)
+local function report(label, frame, piece, original, iron)
     local w, h = sizeOf(frame)
     local size = w and ("%gx%g"):format(w, h) or "size unavailable"
     local status = not piece and "not found"
-        or not (piece.loaded or (original and original.loaded)) and "texture missing"
-        or (piece.steel:IsShown() or (original and original.texture:IsShown()))
+        or not (piece.loaded or (original and original.loaded) or (iron and iron.loaded)) and "texture missing"
+        or (piece.steel:IsShown() or (original and original.texture:IsShown()) or (iron and iron.texture:IsShown()))
             and "enabled" or "hidden"
     print(("|cffc79c6eWyrmwork|r %s: %s (%s)"):format(label, size, status))
 end
@@ -95,7 +104,7 @@ end
 function WA:ReportHUD()
     local hud = self.hud or {}
     print("|cffc79c6eWyrmwork|r theme: " .. self:GetTheme().name)
-    report("player trim", hud.player, hud.playerPiece, hud.playerOriginal)
-    report("target trim", hud.target, hud.targetPiece, hud.targetOriginal)
-    report("minimap trim", hud.map, hud.mapPiece, hud.mapOriginal)
+    report("player trim", hud.player, hud.playerPiece, hud.playerOriginal, hud.playerIron)
+    report("target trim", hud.target, hud.targetPiece, hud.targetOriginal, hud.targetIron)
+    report("minimap trim", hud.map, hud.mapPiece, hud.mapOriginal, hud.mapIron)
 end

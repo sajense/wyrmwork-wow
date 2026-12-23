@@ -198,7 +198,7 @@ function WA:Report()
         print(("|cffc79c6eWyrmwork|r crossbar: dragons %s, ledge %s, fade %s"):format(
             state(plate.dragonLeft.steel), state(plate.ledgeMiddle.steel), state(plate.fade)))
         print("|cffc79c6eWyrmwork|r housing: " .. state(plate.housingLeft.steel))
-        print("|cffc79c6eWyrmwork|r original cradle: " .. state(plate.forgedCradle.texture))
+        print("|cffc79c6eWyrmwork|r iron foundation: " .. state(plate.ironFoundation.texture))
         print(("|cffc79c6eWyrmwork|r legacy: caps %s, stone %s, metal %s, bronze %s"):format(
             state(plate.left), state(plate.stone), state(plate.metal), state(plate.bronze)))
     end
@@ -243,6 +243,8 @@ function WA:Create()
         plate.forgedLeft = self:NewOriginal(plate, "forged-dragon", "OVERLAY", 0, 308 / 512, 152 / 256, 1)
         plate.forgedRight = self:NewOriginal(plate, "forged-dragon", "OVERLAY", 308 / 512, 0, 152 / 256, 1)
         plate.forgedCradle = self:NewOriginal(plate, "forged-cradle", "ARTWORK", 0, 1, 102 / 128, 1)
+        plate.ironFoundation = self:NewOriginal(plate, "forged-iron-foundation", "ARTWORK",
+            0, 800 / 1024, 1, 2)
         self.plate = plate
     end
 
@@ -287,8 +289,10 @@ local function applyPlate(plate, anchor, db)
     plate:SetPoint("CENTER", anchor, "CENTER", 0, db.plateOffset)
     local theme = WA:GetTheme()
     local blizzard = theme.steel == nil
-    local forged = theme == WA.THEMES[1] and plate.forgedLeft.loaded and plate.forgedRight.loaded
+    local iron = theme == WA.THEMES[1] and plate.ironFoundation.loaded and db.gryphons and db.ledge
+    local pieces = theme == WA.THEMES[1] and plate.forgedLeft.loaded and plate.forgedRight.loaded
         and plate.forgedCradle.loaded
+    local forged = iron or pieces
     local housing = not forged and not blizzard and db.housing and plate.hasHousing
     showPiece(plate.housingLeft, theme, housing)
     showPiece(plate.housingRight, theme, housing)
@@ -316,9 +320,12 @@ local function applyPlate(plate, anchor, db)
     WA:PlaceOriginal(plate.forgedRight, width, height, "BOTTOMLEFT", plate, "BOTTOMRIGHT", -inset, rise)
     local length = db.plateWidth + (db.gryphons and 2 * (width - inset + LEDGE_MARGIN) or 0)
     WA:PlaceOriginal(plate.forgedCradle, length, length * 102 / 1024, "BOTTOM", plate, "BOTTOM", 0, -12)
-    WA:ShowOriginal(plate.forgedLeft, forged and db.gryphons)
-    WA:ShowOriginal(plate.forgedRight, forged and db.gryphons)
-    WA:ShowOriginal(plate.forgedCradle, forged and db.ledge)
+    WA:PlaceOriginal(plate.ironFoundation, length, length * 128 / 800, "BOTTOM", plate, "BOTTOM",
+        0, -12 + db.gryphonHeight)
+    WA:ShowOriginal(plate.ironFoundation, iron)
+    WA:ShowOriginal(plate.forgedLeft, not iron and pieces and db.gryphons)
+    WA:ShowOriginal(plate.forgedRight, not iron and pieces and db.gryphons)
+    WA:ShowOriginal(plate.forgedCradle, not iron and pieces and db.ledge)
 
     -- Blizzard's end caps, also the fallback if our files don't load.
     local kind = db.wyverns and "wyvern" or "gryphon"

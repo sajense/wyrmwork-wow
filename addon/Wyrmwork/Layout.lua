@@ -2,7 +2,7 @@
 -- Forever: Blizzard_EditMode/{Shared/EditModeManager.lua,Mainline/EditModePresetLayouts.lua},
 -- EditModeSettingDisplayInfo.lua and Blizzard_APIDocumentationGenerated/EditModeManagerDocumentation.lua.
 local _, WA = ...
-local NAME = "Wyrmwork Deck"
+local NAME = "Wyrmwork Deck Forge"
 
 local function copy(value)
     if issecretvalue(value) then error("secret layout data") end
@@ -61,10 +61,10 @@ function WA:BuildDeckLayout(active)
             setting(system, Enum.EditModeGamepadMainActionBarSetting.Compact, 1)
             found.bar = true
         elseif kind == e.UnitFrame and index == u.Player then
-            anchor(system, "BOTTOMRIGHT", "UIParent", "BOTTOM", -170, 265)
+            anchor(system, "BOTTOMRIGHT", "UIParent", "BOTTOM", -108, 330)
             found.player = true
         elseif kind == e.UnitFrame and index == u.Target then
-            anchor(system, "BOTTOMLEFT", "UIParent", "BOTTOM", 170, 265)
+            anchor(system, "BOTTOMLEFT", "UIParent", "BOTTOM", 108, 330)
             found.target = true
         elseif kind == e.UnitFrame and (index == u.Party or index == u.Raid) then
             group(system, index == u.Party)
@@ -72,15 +72,19 @@ function WA:BuildDeckLayout(active)
         elseif kind == e.SwingTimer
             and (index == swing.MainHand or index == swing.OffHand or index == swing.Ranged) then
             local row = index == swing.MainHand and 0 or index == swing.OffHand and 1 or 2
-            anchor(system, "TOP", "PlayerFrame", "BOTTOM", 0, -8 - row * 20)
-            -- Scale 100%, width 213, height 15 (raw settings 5, 0, 0).
-            setting(system, s.Scale, 5)
+            anchor(system, "TOP", "PlayerFrame", "BOTTOM", 0, -10 - row * 18)
+            -- Scale 90%, width 213, height 15 (raw settings 4, 0, 0).
+            setting(system, s.Scale, 4)
             setting(system, s.Width, 0)
             setting(system, s.Height, 0)
             setting(system, s.Visibility, Enum.EditModeSwingTimerVisibility.InCombat)
             setting(system, s.ShowBarTitle, 1)
             setting(system, s.ShowTime, 1)
             found["swing" .. row] = true
+        elseif kind == e.Minimap then
+            -- Leave extra room for the original scale ring outside the native map.
+            anchor(system, "TOPRIGHT", "UIParent", "TOPRIGHT", -12, 0)
+            found.minimap = true
         elseif kind == e.ChatFrame then
             anchor(system, "BOTTOMLEFT", "UIParent", "BOTTOMLEFT", 34, 36)
             local c = Enum.EditModeChatFrameSetting
@@ -99,7 +103,8 @@ function WA:BuildDeckLayout(active)
             end
         end
     end
-    for _, key in ipairs({"bar", "player", "target", "party", "raid", "swing0", "swing1", "swing2", "chat"}) do
+    for _, key in ipairs({"bar", "player", "target", "party", "raid",
+        "swing0", "swing1", "swing2", "chat", "minimap"}) do
         if not found[key] then error("missing system " .. key) end
     end
     return layout
@@ -159,7 +164,7 @@ function WA:InstallDeckLayout()
         message("Close Edit Mode and save any existing changes first.") return false
     end
     local w, h = UIParent:GetWidth(), UIParent:GetHeight()
-    if issecretvalue(w) or issecretvalue(h) or type(w) ~= "number" or type(h) ~= "number" or w < 1100 or h < 680 then
+    if issecretvalue(w) or issecretvalue(h) or type(w) ~= "number" or type(h) ~= "number" or w < 1180 or h < 720 then
         message("Use the Deck's full gamepad UI scale before creating the layout.") return false
     end
     local ok, payload, index = pcall(function()
@@ -167,7 +172,7 @@ function WA:InstallDeckLayout()
         return self:PrepareDeckLayout(manager, C_EditMode.GetLayouts(), constants.EditModeMaxLayoutsPerType)
     end)
     if not ok then
-        message("Layout not created. Use the gamepad layout and check for a free Wyrmwork Deck layout slot.")
+        message("Layout not created. Use the gamepad layout and check for a free Wyrmwork Deck Forge layout slot.")
         return false
     end
     -- Explicit settings-button input only; no automatic save/retry on login.
@@ -176,9 +181,9 @@ function WA:InstallDeckLayout()
         return false
     end
     if not pcall(function() C_EditMode.OnLayoutAdded(index, true, true) end) then
-        message("Check Edit Mode for Wyrmwork Deck; select it manually if it was saved.")
+        message("Check Edit Mode for Wyrmwork Deck Forge; select it manually if it was saved.")
         return false
     end
-    message("Wyrmwork Deck requested. Check Edit Mode; your previous layout remains available.")
+    message("Wyrmwork Deck Forge requested. Check Edit Mode; your previous layout remains available.")
     return true
 end

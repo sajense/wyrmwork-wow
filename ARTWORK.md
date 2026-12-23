@@ -342,3 +342,61 @@ is still selectable, then test solo and with party/raid. Check class prompts and
 target and modifier focus, swing timers in/out of combat, actual native top-strip visibility,
 and named cooldowns after expanding/collapsing the drawer. Do not equate headless mocks with
 confirmed client support or complete game QA.
+
+## Iron Wyrm: concept-faithful forge pass
+
+Steven's v0.8.0 Deck photos confirm the optional native layout activated, the duplicate Essential
+and Utility viewers were hidden, the named Charge/Retaliation cooldowns render, and native
+swing meters appear during combat and disappear afterward. The target frame encroaches on the
+quest tracker; the swing stack crowds the left back-grip buttons. The old bright disconnected
+dragon/ledge pieces and variable controller surrounds still fall short of the approved dark,
+continuous concept.
+
+- Replace the assembled ledge/end caps (when both are enabled) with one **original continuous
+  dragonsteel foundation**, retaining its original forged relief, dark charcoal and ember inlay.
+  The old assets remain available for independent toggles, other themes and missing-file fallback.
+- One pair of substantial dark diamond surrounds lives on the PageUnit and anchors to its
+  BottomCenteredAnchor in compact mode. Native compact mode aligns every standard bar and the
+  top-anchor override bars there; the shell does not depend on which native bar is shown.
+  The native slots, flyouts, focus effects, modifier prompts and override backgrounds are
+  untouched and above the shell. The fixed 146 × 108 surrounds span the source's 208 × 68
+  collapsed and 266 × 86 expanded button positions. Both fade behind their native focus.
+  If the new diamond cannot load, revert to the old pageable-bar surrounds. No combat updates.
+- The player and mirrored target now use a more dimensional portrait collar and bar edge on
+  a 256 × 128 canvas. The native container stays 232 × 100 and the exact existing content
+  openings are transferred to the larger canvas; name, health, resource and portrait are not
+  baked into artwork. The 198-unit minimap opening is completely transparent; a 242-unit
+  outside diameter gives the new dark scale collar extra weight. Native map buttons stay above.
+- Source: `artwork/source/forged-originals/ironforge-sheet.png`. Rebuild with
+  `bash artwork/source/build-ironforge.sh` (ImageMagick): separate source assets,
+  clean alpha, crop/fit to the verified display geometry, create open content masks,
+  export power-of-two 32-bit uncompressed straight-alpha TGA. The prior source masters and
+  assets are kept. `artwork/previews/ironforge-asset-preview.jpg` shows actual exported
+  textures at logical UI sizes on a neutral backdrop, not a gameplay screenshot.
+- **Wyrmwork Deck Forge** is an explicit new character layout, preserving the original
+  Wyrmwork Deck and other layouts. Unit frame anchors are inset to ±108 from centre and
+  raised to 330 from bottom; native 90% scale combat-only swings have 18-unit row spacing
+  below the player. Minimap native top-right anchor is inset by 12 units; chat, groups,
+  cooldown visibility rules and compact control position are unchanged. Require at least
+  1180 × 720 logical UI units. No automatic native layout changes on upgrade.
+
+| New asset | TGA canvas | UV used area | Logical display |
+| --- | --- | --- | --- |
+| forged-iron-foundation | 1024 × 128 | 800 × 128 | proportionally scaled, ~560 × 90 |
+| forged-iron-diamond | 256 × 256 | 256 × 192 | 146 × 108 per group |
+| forged-iron-unit | 512 × 256 | all | 256 × 128, mirrored for target |
+| forged-iron-map | 512 × 512 | all | 256 × 256 centred on map |
+
+The native compact page routing and bar visibility are documented by
+[PageUnit.lua](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_GamepadActionBars/PageUnit.lua)
+and [ActionBarTemplates.xml](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_GamepadActionBars/ActionBarTemplates.xml).
+[ActionBarStyles.lua](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_GamepadActionBars/ActionBarStyles.lua)
+defines both states, and explicitly hides the native LeftButtonFrame/RightButtonFrame
+while styling the buttons. The new shared shell never changes those native textures.
+The native minimap anchor and swing scale are verified in the Edit Mode preset and setting
+sources linked above. Preserve `WyrmworkDB` and all native layouts.
+
+**Still untested in game:** new art, its relative layering/fit at 1280×800, quest and swing
+clearance, LT/RT/both and BoilerDeck bindings in/out of combat, vehicle/possess/stance and
+targeting/shortcut bars (shell persists underneath; native special content remains), native
+minimap hints/coordinates, and party/raid drawer expansion. No private images are in the repo.

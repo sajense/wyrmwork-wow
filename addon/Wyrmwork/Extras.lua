@@ -107,6 +107,20 @@ local function makeNests(bar)
     return pair
 end
 
+-- All native compact page anchors converge on BottomCenteredAnchor. Attach a
+-- single fixed shell to the PageUnit, not a bar that disappears on modifier
+-- change. Both native states fit inside it; the bar children render above it.
+-- No hooks or combat-time texture mutations are needed.
+local function makeShell(page, anchor)
+    local pair = {}
+    for i = 1, 2 do
+        local asset = WA:NewOriginal(page, "forged-iron-diamond", "BACKGROUND", 0, 1, 192 / 256, 1)
+        WA:PlaceOriginal(asset, 146, 108, "CENTER", anchor, "CENTER", i == 1 and -69 or 69, -1)
+        pair[i] = asset
+    end
+    return pair
+end
+
 function WA:RefreshNests()
     if InCombatLockdown() or not self.extras then return end
     local root = _G.GamepadMainActionBarFrame
@@ -114,20 +128,30 @@ function WA:RefreshNests()
     if not page or not page.ShouldUseCompactLayout then return end
     local compact = page:ShouldUseCompactLayout()
     local enabled = not issecretvalue(compact) and compact == true
-    -- Only normal pageable bars: don't decorate targeting rows, vehicle/possess
-    -- or stance overrides that have different shapes. Native visibility propagates.
+    local shell = self.extras.shell
+    if enabled and page.BottomCenteredAnchor and not shell then
+        shell = makeShell(page, page.BottomCenteredAnchor)
+        self.extras.shell = shell
+    end
+    local hasShell = shell and shell[1].loaded and shell[2].loaded
+    if shell then
+        for _, asset in ipairs(shell) do self:ShowOriginal(asset, enabled and hasShell) end
+    end
+    -- Only if the new sheet failed to load, use the previous native bar-specific
+    -- nests on standard pageable bars. Do not remove any native backgrounds.
+    local fallback = enabled and not hasShell
     for _, key in ipairs({"TopCenteredAnchor", "LeftCenteredAnchor", "RightCenteredAnchor",
         "BottomCenteredAnchor"}) do
         local anchor = page[key]
         local bar = anchor and anchor.Bar
         if bar and bar.Left and bar.Right then
             local pair = self.extras.nests[bar]
-            if enabled and not pair then
+            if fallback and not pair then
                 pair = makeNests(bar)
                 self.extras.nests[bar] = pair
             end
             if pair then
-                local complete = enabled and pair[1].loaded and pair[2].loaded
+                local complete = fallback and pair[1].loaded and pair[2].loaded
                 for _, asset in ipairs(pair) do self:ShowOriginal(asset, complete) end
             end
         end
@@ -246,7 +270,10 @@ function WA:ReportExtras()
     for bar, pair in pairs(extras.nests) do
         if visible(bar) and pair[1].texture:IsShown() then count = count + 1 end
     end
-    print(("|cffc79c6eWyrmwork|r compact surrounds: %d bars"):format(count))
+    local shell = extras.shell
+    local shellVisible = shell and shell[1].texture:IsShown() and shell[2].texture:IsShown()
+    print(("|cffc79c6eWyrmwork|r compact shell: %s (%d fallback bars)"):format(
+        shellVisible and "on" or "off", count))
     local function viewerState(frame)
         if not frame then return "not found" end
         return visible(frame) and "visible" or "hidden"
