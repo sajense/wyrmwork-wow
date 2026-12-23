@@ -289,3 +289,56 @@ QA: compare bright/dark screen, both trigger-expanded nests, all BoilerDeck grip
 prompts, flyout/stance/targeting, compact vs non-compact, portrait combat/rare/elite flashes, XP
 and chat focus/input, map buttons and rotation, active long cooldown and sample, party/raid and
 drawer focus. No live verification of these changes yet.
+
+## Iron Wyrm Deck composition (next release)
+
+Steven approved the HUD placement, artwork and party/raid work together after the v0.7.0 live
+screenshots. Preserve the approved source masters and the named side cooldown tracker.
+
+- **Native layout installation:** Options → AddOns → Wyrmwork → Create Wyrmwork Deck layout.
+  Out of combat, on an existing gamepad layout, this builds a detached character-layout copy.
+  Native Edit Mode remains the only owner of secure placement. The previous layout and other
+  account/character entries are preserved; an existing Wyrmwork Deck name, full slots,
+  dirty/visible Edit Mode, non-gamepad layout, missing systems, secrets or insufficient UI
+  dimensions cause refusal. No automatic changes on login, no native Lua-field writes, no retry.
+  If creation succeeds, choose the older layout in native Edit Mode to revert. The client
+  may reject calls from addon context; actual activation must be tested before treating it as proven.
+- The new character layout uses a bottom-center compact gamepad bar, mirrored native player/target,
+  combat-only 213×15 native swing meters below the player, and 250×140 lower-left chat. Keep native
+  cast/XP/prompt/targeting/flyout behavior. Native Essential and Utility spell cooldown viewers
+  are Hidden in the new layout only if Wyrmwork's named tracker is enabled at creation; native
+  buff viewers and all actionable gamepad bars are untouched. Check whether Steven's top strip
+  is actually one of those viewers on the Deck. The diagnostic now reports both viewer states.
+- Party is raid-style, vertical, 104×44; raid is separate vertical groups, 72×36 tiles, using the
+  native drawer's upper-right anchor to follow native collapse/expand. The original shallow
+  group edge extends two units beyond each tile; native health, selection and role icons remain.
+  Cooldown rows reserve the area under visible left-side roster tiles and the expanded drawer,
+  not the entire raid container. All discovery and positioning remain out of combat.
+- Original RGB grading is baked into 32-bit TGAs, straight alpha retained; no redundant runtime tint.
+  Smaller dragon endcaps, partially transparent nest centres layered above the native bar's
+  background so modifier focus remains visible, and additional chat edge padding. Source PNG
+  masters unchanged; inspect `artwork/previews/deck-layout-asset-preview.jpg` for the
+  exported texture swatches, not an actual in-game or concept screenshot.
+
+**Forever sources audited:**
+- [EditModeManagerDocumentation.lua](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/EditModeManagerDocumentation.lua)
+  documents GetLayouts, IsValidLayoutName, SaveLayouts, OnLayoutAdded and layout structures.
+- [EditModeManager.lua](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_EditMode/Shared/EditModeManager.lua)
+  shows how saved layouts are combined with presets, character insertion, SaveLayouts and OnLayoutAdded.
+  We copy the manager's read-only list and use the explicit C API sequence, never write its fields.
+- [EditModePresetLayouts.lua](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_EditMode/Mainline/EditModePresetLayouts.lua)
+  defines the native gamepad systems and anchor data; [EditModeSettingDisplayInfo.lua](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_EditMode/Shared/EditModeSettingDisplayInfo.lua)
+  confirms raw slider encodings, dimensions and visibility options.
+- [EditModeSystemTemplates.lua](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_EditMode/Shared/EditModeSystemTemplates.lua)
+  confirms native managed-frame departure and application of saved swing anchors/settings.
+- [CooldownViewer.xml](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_CooldownViewer/CooldownViewer.xml)
+  and [CooldownViewer.lua](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_CooldownViewer/CooldownViewer.lua)
+  identify spell vs buff viewers and the Hidden setting.
+- [ActionBarTemplates.xml](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_GamepadActionBars/ActionBarTemplates.xml)
+  defines native BACKGROUND textures, child buttons and compact page geometry.
+
+Deck QA: activate the separate layout outside combat and verify it exists; verify the old layout
+is still selectable, then test solo and with party/raid. Check class prompts and XP clearance,
+target and modifier focus, swing timers in/out of combat, actual native top-strip visibility,
+and named cooldowns after expanding/collapsing the drawer. Do not equate headless mocks with
+confirmed client support or complete game QA.

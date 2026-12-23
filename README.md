@@ -52,3 +52,15 @@ and Ranged swing timers below the player frame, make them narrower/shorter and s
 **In Combat**. Native Edit Mode owns these timers and saved positions; Wyrmwork does not force changes
 to them or remove native actions. Use **Show sample cooldowns** under Testing to check the side list
 before testing a real long cooldown.
+
+### Wyrmwork Deck layout
+
+In game, out of combat, open **Options → AddOns → Wyrmwork → Create Wyrmwork Deck layout**.
+Start from an existing gamepad layout at the Deck's full UI scale. The installer requests a new
+character-specific native Edit Mode layout named **Wyrmwork Deck**; it never replaces another
+layout. It uses compact controls, smaller combat swing timers below the player, lower-left chat,
+compact party and raid frames above the cooldown list. If the named cooldown list is on, the
+new layout requests hiding the native Essential and Utility spell viewers, while keeping buffs
+and actionable gamepad controls. Switch back to your previous layout in Edit Mode if needed.
+If the client refuses the save or activation, do not keep retrying; retain the existing layout
+and share the in-game diagnostic. This native layout installer needs Steam Deck confirmation.
