@@ -10,7 +10,7 @@ local _, WA = ...
 local C = { spells = {}, running = {}, rows = {} }
 WA.Cooldowns = C
 
-local ROW_WIDTH, ROW_HEIGHT, ROW_GAP = 200, 26, 4
+local ROW_WIDTH, ROW_HEIGHT, ROW_GAP = 220, 26, 4
 local GLOBAL_COOLDOWN = 1.5
 local SAMPLE_SECONDS = { 8, 45, 95 }
 
@@ -27,7 +27,21 @@ local function buildTimeFormat()
     return formatter
 end
 
--- Uses the swing timers' art, so it matches what Forever already shows.
+-- Our framed rows retain the native swing bar fill and the normal icon.
+local function applyRowArt(row)
+    local theme = WA:GetTheme()
+    local themed = WA.db.cooldownTrim and theme.steel ~= nil and row.trim.loaded
+    WA:ShowTintedPiece(row.trim, themed, 1)
+    row.border:SetShown(not themed)
+    if themed and theme.accent then
+        local c = theme.accent
+        -- A muted time remaining fill, never a health/resource indicator.
+        row.bar:SetStatusBarColor(0.26 + c[1] / 1250, 0.26 + c[2] / 1250, 0.26 + c[3] / 1250)
+    else
+        row.bar:SetStatusBarColor(0.55, 0.55, 0.6)
+    end
+end
+
 local function createRow(list, index)
     local row = CreateFrame("Frame", nil, list)
     row:SetSize(ROW_WIDTH, ROW_HEIGHT)
@@ -54,6 +68,9 @@ local function createRow(list, index)
     local border = holder:CreateTexture(nil, "BORDER")
     border:SetAtlas("ui-swingtimerbar-frame")
     border:SetAllPoints()
+    row.border = border
+    row.trim = WA:NewTintedPiece(holder, "cooldown-trim", "OVERLAY", 0, 384 / 512, 52 / 64, 3)
+    WA:PlaceTintedPiece(row.trim, ROW_WIDTH - ROW_HEIGHT - 2, ROW_HEIGHT, "CENTER", holder, "CENTER")
 
     row.bar = CreateFrame("StatusBar", nil, holder)
     row.bar:SetPoint("TOPLEFT", 5, -4)
@@ -66,7 +83,7 @@ local function createRow(list, index)
     row.time:SetPoint("RIGHT", -5, 0)
     row.label = row.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
     row.label:SetPoint("LEFT", 5, 0)
-    row.label:SetPoint("RIGHT", -48, 0)
+    row.label:SetPoint("RIGHT", -52, 0)
     row.label:SetJustifyH("LEFT")
     row.label:SetWordWrap(false)
 
@@ -75,6 +92,7 @@ local function createRow(list, index)
     row.binding:SetFontString(row.time)
     row.binding:SetExpiredText("")
     row.binding:SetZeroDurationText("")
+    applyRowArt(row)
     return row
 end
 
@@ -122,13 +140,15 @@ function C:Apply()
         list:SetPoint("TOPLEFT", UIParent, "LEFT", db.cooldownX, db.cooldownY)
     end
     list:SetShown(db.cooldowns)
+    for _, row in ipairs(self.rows) do applyRowArt(row) end
     self:Scan()
 end
 
 -- True while the spell's own cooldown runs. The global cooldown doesn't count.
 local function isRunning(spellID)
     local info = C_Spell.GetSpellCooldown(spellID)
-    if not info or not info.isActive or info.isOnGCD then return false end
+    if not info or issecretvalue(info.isActive) or issecretvalue(info.isOnGCD) then return false end
+    if not info.isActive or info.isOnGCD then return false end
     local seconds = info.duration
     return issecretvalue(seconds) or seconds > GLOBAL_COOLDOWN
 end
@@ -181,7 +201,7 @@ end
 function C:Remember(spellID)
     if issecretvalue(spellID) or not spellID or isForm(spellID) then return end
     local name = C_Spell.GetSpellName(spellID)
-    if not name then return end
+    if issecretvalue(name) or not name then return end
     self.lastCast = { name = name, id = spellID }
     -- Keeps the rank you use.
     if self.spells[name] then self.spells[name].id = spellID end

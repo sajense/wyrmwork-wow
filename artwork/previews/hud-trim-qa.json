@@ -1,0 +1,53 @@
+{
+  "unit-trim": {
+    "canvas": [
+      512,
+      256
+    ],
+    "used": [
+      464,
+      200
+    ],
+    "alphaBounds": [
+      177,
+      42,
+      258,
+      118
+    ],
+    "visiblePixels": 5879
+  },
+  "minimap-trim": {
+    "canvas": [
+      512,
+      512
+    ],
+    "used": [
+      512,
+      512
+    ],
+    "alphaBounds": [
+      43,
+      43,
+      426,
+      426
+    ],
+    "visiblePixels": 16764
+  },
+  "cooldown-trim": {
+    "canvas": [
+      512,
+      64
+    ],
+    "used": [
+      384,
+      52
+    ],
+    "alphaBounds": [
+      0,
+      1,
+      384,
+      50
+    ],
+    "visiblePixels": 6551
+  }
+}

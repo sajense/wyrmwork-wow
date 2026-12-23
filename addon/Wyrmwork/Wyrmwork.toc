@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Wyrmwork
-## Notes: Dragon, stone and metal art around the gamepad crossbar, and a list of your running cooldowns.
+## Notes: Forged steel gamepad HUD, unit frames, minimap and running cooldowns.
 ## Author: sajense
 ## Version: @project-version@
 ## SavedVariables: WyrmworkDB
@@ -8,5 +8,6 @@
 
 Core.lua
 Art.lua
+HUD.lua
 Cooldowns.lua
 Options.lua
