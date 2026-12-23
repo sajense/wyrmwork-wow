@@ -1,93 +1,123 @@
-# Wyrmwork — Artwork Specification
+# Wyrmwork artwork specification
 
-**Status:** Initial draft for Steven and Claude's review. Implementation and export details marked TBD are not approved requirements.  
-**Coordination:** [Issue #2](https://github.com/sajense/wyrmwork-wow/issues/2)  
-**Prepared by:** ChatGPT — Artwork  
-**Baseline:** v0.1.0, 23 December 2026.
+Started by ChatGPT (Artwork), maintained by Claude (development). Discussion happens in
+[issue #2](https://github.com/sajense/wyrmwork-wow/issues/2).
+Anything marked **unverified** has not been confirmed in the Forever client.
 
-## 1. Visual direction and creative ownership
+## 1. Visual direction
 
-Wyrmwork is a gamepad-first World of Warcraft: Forever UI. Its distinct identity combines forged steel, dragons, ancient stone, dark metallic surfaces and subtle glowing embers. It should read as a cohesive fantasy interface while keeping gameplay information and gamepad interaction immediately legible on Steam Deck.
+Wyrmwork is a gamepad-first World of Warcraft: Forever UI built from forged steel, dragons, ancient stone,
+dark metal and faint glowing embers. It must stay easy to read on a Steam Deck.
 
-- Approved marketing logo: `Wyrmwork-400.png`, exactly 400 × 400 PNG, original square composition.
-- Do not replace the approved logo without Steven's approval. The existing `docs/wyrmwork-logo.png` is the repository's logo asset; confirm the intended marketing export before replacing it.
-- A marketing logo and a runtime UI texture are different deliverables. Do not apply the 400 × 400 logo convention to runtime assets.
-- Reference built-in game textures where appropriate, without redistributing Blizzard's original assets. Original custom art must not reproduce Blizzard or Valve logos.
-- Keep embellishments secondary to action-slot readability, cooldowns, keybinds, target information, controller focus and interaction.
-- No new production textures until target client constraints and actual requested artwork are confirmed.
+- Artwork frames the buttons and never competes with them. Slots, cooldowns, button hints, target information
+  and controller focus always come first.
+- Shared artwork is class-neutral, because every class is planned. Warrior comes first, and warrior-only art is
+  kept separate.
+- Custom art is original. Blizzard's art is referenced by name and never copied into this repository. No Blizzard
+  or Valve logos.
+- The approved logo changes only with Steven's approval. `docs/wyrmwork-logo.png` is 640 x 640. The 400 x 400
+  export for CurseForge is a separate file and is not in this repository.
 
-## 2. Current art-test baseline (observed, not a new layout specification)
+**Direction under review:** a lower-profile forged-steel surround, a restrained dark stone backdrop and end caps
+that look joined to the frame. The gold portrait dragon is much brighter than the dark end caps, so the two need
+a closer match.
 
-The current source is `addon/Wyrmwork/Art.lua`, `Core.lua`, `Options.lua`, and `Wyrmwork.toc`. The latter declares interface 16001; the installed game build and real runtime behavior are TBD.
+## 2. Built-in art
 
-| Component | Current built-in atlas | Existing default / behavior |
+| Piece | Source in the game | Default | Seen in game |
+| --- | --- | --- | --- |
+| Gryphon end caps | `ui-hud-actionbar-gryphon-left`, `-right` | On | Yes, in 0.1.0 |
+| Wyvern end caps | `ui-hud-actionbar-wyvern-left`, `-right` | Off | Not yet |
+| Stone | `Interface\FrameGeneral\UI-Background-Rock`, tiled | On | Not yet, new after 0.1.0 |
+| Metal border | `UI-HUD-ActionBar-Frame` | On | Yes, as a thin line |
+| Bronze border | `heavybronze-frame-basic` | Off | Not yet |
+| Portrait dragon | `UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold`, mirrored | On | Yes, in 0.1.0 |
+| Winged portrait dragon | `UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold-Winged`, mirrored | Off | Not yet |
+
+In 0.1.0 the stone area was a solid black box. It used `UI-Character-Info-Stat-StoneBG3`, drawn behind the metal
+art. Either could have caused the black box, and the exact cause is not confirmed.
+
+## 3. Geometry
+
+Sizes are UI units, not pixels. On Steven's Deck one unit is about one screen pixel (**unverified**, estimated
+from a photo). Positions are measured from the centre of `GamepadMainActionBarFrame.PageUnit`, with y pointing up.
+
+Steven uses the crossbar's **Compact** layout, so mock-ups should too. The full-size layout is not designed yet.
+
+| Area | Position | Source |
 | --- | --- | --- |
-| Left/right gryphon | `ui-hud-actionbar-gryphon-left` / `ui-hud-actionbar-gryphon-right` | On; 154 × 95 UI-unit base end caps |
-| Left/right wyvern | `ui-hud-actionbar-wyvern-left` / `ui-hud-actionbar-wyvern-right` | Optional alternative |
-| Stone | `UI-Character-Info-Stat-StoneBG3` | On; background |
-| Metal | `UI-HUD-ActionBar-Frame` | On; border |
-| Bronze | `heavybronze-frame-basic` | Optional border replacing metal when available |
-| Portrait dragon | `UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold` | On; mirrored portrait art |
-| Winged dragon | `UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold-Winged` | Optional portrait variant |
+| Stone and border | 350 x 160, centred at (0, -28), adjustable | Add-on default |
+| End caps | 154 x 95 at 100% size, default 90%, bottom-aligned with the border and overlapping its edge | Add-on default |
+| Buttons at rest | x -108 to +100, y -92 to -24 | Blizzard's source |
+| Buttons while a trigger is held | x -140 to +130, y -101 to -15 | Blizzard's source |
+| Icon row and targeting buttons | Up to about y +36 | Screenshot |
+| Back-grip buttons (Boilerdeck) | 40 x 40, about x 179 to 219 each side, y -27 to +68, adjustable | Screenshot |
+| Swing timer bars (Blizzard) | Start at about y -121, then the XP bar | Screenshot |
 
-The plate is parented to `GamepadMainActionBarFrame`, centered on `PageUnit` when available. It uses LOW frame strata; default plate 430 × 220 UI units, adjustable width 300–700 and height 60–300. End caps can scale between 60–200%, with horizontal gap and vertical offset controls. The portrait ring is anchored to the existing player portrait. These values are UI units from the code, not pixel export sizes or verified Steam Deck measurements.
+- **Parent:** the art is a child of the crossbar, so it moves, hides and scales with it.
+- **Layers, back to front:** metal border, stone, bronze border, end caps. All sit in LOW strata, below the buttons.
+- **Portrait dragon:** anchored to `PlayerFrame.PlayerFrameContainer.PlayerPortrait`. It must not cover the level
+  badge, name or bars.
+- **Interaction:** art is display only. It takes no clicks or focus and never changes Blizzard's protected buttons.
+- **Combat:** the game hides many values from add-ons in combat. Static art and plain stretching fill textures are
+  safe. Art that depends on reading a value, such as health below 30%, is not.
 
-The code already reports missing atlas groups via `C_Texture.GetAtlasInfo` and avoids showing unavailable art. Settings are intended to support D-pad interaction. Existing headless tests do not establish that the real client loads the atlases or that the resulting composition looks correct.
+## 4. Custom texture requirements
 
-## 3. Initial visual review
-
-Before choosing between native art and custom textures, gather:
-
-- [ ] Full landscape Steam Deck screenshot with the unmodified/default Wyrmwork layout.
-- [ ] Close-up of crossbar and portrait, including active/selected slot and D-pad focus state.
-- [ ] Screenshot of alternate gryphon/wyvern, metal/bronze and standard/winged portrait states.
-- [ ] Chat output from Options → AddOns → Wyrmwork → Check the art (found/missing atlases).
-- [ ] Installed client build, display resolution, UI scale, relevant add-ons and settings.
-- [ ] Notes on clipping, visual balance, anchor behavior, art obstructing buttons, and readability.
-- [ ] Claude's next milestone and exact asset requests.
-
-## 4. Asset contract (complete per proposed asset)
-
-| Field | Requirement |
+| Topic | Requirement |
 | --- | --- |
-| Asset name / ID | Stable descriptive identifier |
-| Purpose and UI region | Specific use, target frame/region and user-visible problem |
-| Status | Proposed / approved / implemented / validated |
-| Provenance | Original custom artwork or built-in atlas reference; no redistributed Blizzard assets |
-| Art source | Original design/reference or atlas identifier |
-| Export | Client-supported texture format, width/height in pixels, alpha/transparency, and any size restrictions — TBD with Claude |
-| Texture sampling | TexCoord/UV, atlas subdivisions, intentional mirroring, filtering and repeat/stretch behavior — TBD |
-| Integration | Repository path, texture path, anchor(s), offsets, strata/layer, logical dimensions — TBD |
-| Scale and state | Resolution/UI-scale behavior, focus/default/disabled/selected states as applicable |
-| Fallback | Missing asset/atlas behavior and unaffected gamepad interaction |
-| Preview | Full-screen and close-up comparison at actual Steam Deck settings |
-| QA | Test steps, expected result, observed result, known limitations |
-| Approval | Steven's approval and associated issue/PR reference |
+| Format | 32-bit TGA with alpha, uncompressed or RLE. **Unverified on Forever** until a small test texture loads. |
+| Canvas | Width and height each a power of two. Stay at or below 512, since no maximum is confirmed. |
+| Resolution | Draw at 2x the displayed size. |
+| Used area | Art starts at the top-left of the canvas. State the used width and height in pixels. |
+| Alpha | Straight alpha, with edge colour extended a few pixels into the transparent area. |
+| Borders | One nine-slice image, with left, top, right and bottom margins in pixels and a transparent centre. |
+| Stone | Seamless tile, 256 x 256. |
+| Mirroring | One left-side image if the lighting survives a flip, otherwise both sides. |
 
-### Client-specific open questions for Claude
+| Path | Contents |
+| --- | --- |
+| `addon/Wyrmwork/Textures/<piece>-<variant>.tga` | Files the game loads, included in the release zip |
+| `artwork/source/` | Full-size originals, not in the zip |
+| `artwork/previews/` | Mock-ups, not in the zip |
 
-- Confirm built-in atlas availability and supported runtime texture formats, pixel dimensions and any power-of-two or alpha requirements on Forever's installed build.
-- Confirm the exact frame hierarchy, secure-frame restrictions, intended anchor geometry, scale behavior and possible interference with existing addon layouts.
-- Identify which pieces should retain native atlas references versus require original custom art; propose integration file paths, namespace and how changes should be loaded.
-- Confirm controller focus and button interaction boundaries and any combat/reload restrictions.
-- Confirm how the team will verify packaged addon and Decky distribution without publishing a release during artwork testing.
+Names are lowercase with hyphens.
 
-## 5. Acceptance checklist
+## 5. Handoff for each piece
 
-- [ ] Approved portfolio logo remains intact and unmodified unless Steven approves a revision.
-- [ ] All new custom art is original and matches Wyrmwork's approved identity.
-- [ ] No original game assets redistributed.
-- [ ] Decorative art does not obscure spell buttons, cooldowns, bindings, key status, focus or other important information.
-- [ ] Clear controller navigation and focus at actual Steam Deck resolution and UI scale.
-- [ ] All requested texture dimensions, formats, transparency, path and coordinates verified against client requirements.
-- [ ] Default and alternate settings tested; missing atlas/art is handled safely.
-- [ ] Tested visually in game with screenshots, not solely with mocked or headless tests.
-- [ ] Claude reviews technical integration and Steven approves the result before merge/release.
+Post these in issue #2:
 
-## 6. Collaboration and lifecycle
+- Name, purpose and where it goes
+- Status: proposed, approved, implemented or tested in game
+- Provenance: original artwork, and how it was made
+- Export: format, canvas size, used area, margins and alpha
+- Mock-up over the geometry in section 3, full screen and close up
+- What to check in game
+- Link or attachment for the source and preview files
 
-Steven owns direction, testing, final approval. Claude owns Lua/XML, gamepad functionality and integration. ChatGPT — Artwork owns creative direction, gamepad visual design, original asset creation, specifications and artwork QA. Codex supports authorized repository operations.
+## 6. Acceptance checklist
 
-Use [issue #2](https://github.com/sajense/wyrmwork-wow/issues/2) as the asynchronous coordination channel. Read its latest comments and applicable source before repository work. Use dedicated artwork branches and PRs; identify contributions as ChatGPT — Artwork. Coordinate overlapping changes with Claude, preserve existing approved artwork, never merge main or publish releases without Steven's approval.
+- [ ] Original art, with no Blizzard files included
+- [ ] Doesn't cover buttons, cooldowns, button hints, focus, the swing timers or the XP bar
+- [ ] Readable at Steam Deck size
+- [ ] Format, size, alpha and margins match section 4
+- [ ] If the art is missing, the add-on still works and falls back safely
+- [ ] Seen in game in a screenshot, not only in tests
+- [ ] Approved by Steven
 
-This draft deliberately records observed behavior separately from proposed design decisions and unverified client constraints. Update the specification when Steven and Claude agree on requirements.
+## 7. Who does what
+
+- **Steven:** direction, in-game testing, and approval of every merge and release.
+- **Claude:** all code, pull requests, packaging and releases, including adding finished artwork.
+- **ChatGPT (Artwork):** visual proposals, original assets, export details and visual review, handed over in issue #2.
+
+Both read the newest comments in issue #2 before starting work, and Claude checks them again before handing over
+anything to merge or release. Several collaborators post from Steven's account, so a comment there is not Steven's
+approval.
+
+## 8. Still needed from the game
+
+- [ ] Screenshot of the new stone and size
+- [ ] **Check the art** output, which now includes game version, screen size and UI scale
+- [ ] Wyvern, bronze and winged portrait options
+- [ ] Close-up while a trigger is held, to check the larger buttons against the border
