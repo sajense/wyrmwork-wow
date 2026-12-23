@@ -9,7 +9,33 @@ local function register(category, key, kind, label)
         function(value)
             WA.db[key] = value
             WA:Apply()
+            WA.Cooldowns:Apply()
         end)
+end
+
+-- One checkbox for each spell whose cooldown this class has used. Called
+-- again, out of combat, when a new one has been learned.
+function WA:ListCooldownSpells()
+    local C = self.Cooldowns
+    C.unlisted = false
+    self.listedSpells = self.listedSpells or {}
+    local names = {}
+    for name in pairs(C.realSpells or C.spells) do
+        if not self.listedSpells[name] then table.insert(names, name) end
+    end
+    table.sort(names)
+    for _, name in ipairs(names) do
+        self.listedSpells[name] = true
+        local spell = (C.realSpells or C.spells)[name]
+        local setting = Settings.RegisterProxySetting(self.category, "WYRMWORK_SPELL_" .. name,
+            Settings.VarType.Boolean, name, true,
+            function() return spell.show end,
+            function(value)
+                spell.show = value
+                C:Scan()
+            end)
+        Settings.CreateCheckbox(self.category, setting, "Show this cooldown in the list.")
+    end
 end
 
 function WA:BuildOptions()
@@ -38,7 +64,23 @@ function WA:BuildOptions()
     checkbox("portrait", "Show dragon on your portrait", "The gold elite dragon, turned to face the right way.")
     checkbox("winged", "Use the winged portrait dragon", "The boss version of the portrait dragon.")
 
-    SettingsPanel:GetLayout(category):AddInitializer(CreateSettingsButtonInitializer("", "Check the art",
+    local layout = SettingsPanel:GetLayout(category)
+    layout:AddInitializer(CreateSettingsButtonInitializer("", "Check the art",
         function() WA:Report() end, "Lists in chat which art the game has.", true))
+    layout:AddInitializer(CreateSettingsButtonInitializer("", "Test custom art", function() WA:TestCustomArt() end,
+        "Shows a small dark dragon at the top of the screen for 15 seconds.", true))
+
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Cooldown list"))
+    checkbox("cooldowns", "Show the cooldown list", "Lists your running cooldowns with name and time left.")
+    checkbox("cooldownRight", "Put it on the right side", "The left side is the default.")
+    slider("cooldownRows", "Most cooldowns shown", 3, 12, 1, "How many rows the list can have.")
+    slider("cooldownScale", "List size", 70, 160, 10, "Size in percent.")
+    slider("cooldownX", "Distance from the edge", 0, 500, 10, "Moves the list towards the middle.")
+    slider("cooldownY", "List height on screen", -300, 350, 10, "Moves the list up or down.")
+    layout:AddInitializer(CreateSettingsButtonInitializer("", "Show a sample",
+        function() WA.Cooldowns:ShowSample() end, "Runs three sample cooldowns. Close this menu to see them.", true))
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Cooldowns to show",
+        "A spell appears here after you use it for the first time."))
+    self.category = category
     Settings.RegisterAddOnCategory(category)
 end

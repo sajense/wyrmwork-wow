@@ -5,8 +5,19 @@ local realPrint = print
 local ADDON = "Wyrmwork"
 local BUTTON_KINDS = { boolean = true, number = true }
 
+local FORM_SPELL = 2457
+
+-- Durations are opaque here, like in the game: reading one is an error.
+local function newDuration()
+    return setmetatable({}, { __index = function(_, key)
+        if key == "SetTimeFromStart" then return function() end end
+        error("read " .. tostring(key) .. " from a duration")
+    end })
+end
+
 local function load(missing, withBar, saved)
     local log, handler, settings, checkButton = {}, nil, {}, nil
+    local game = { cooldowns = {}, combat = false, timers = {} }
     local function widget()
         local methods = {
             GetFrameLevel = function() return 1 end,
@@ -19,9 +30,16 @@ local function load(missing, withBar, saved)
             SetSize = function(w, width, height) w.width, w.height = width, height end,
             GetEffectiveScale = function() return 1 end,
             SetTexCoord = function(w, l, r) w.mirrored = l > r end,
-            SetScript = function(_, _, fn) handler = fn end,
+            SetScript = function(w, script, fn)
+                if script == "OnEvent" then handler, game.fire = handler or fn, fn end
+                w[script] = fn
+            end,
+            SetText = function(w, text) w.text = text end,
+            SetTimerDuration = function(w, d) assert(d) w.duration = d end,
+            SetPoint = function(w, ...) w.point = { ... } end,
         }
         methods.CreateTexture = function() return widget() end
+        methods.CreateFontString = methods.CreateTexture
         return setmetatable({ shown = true }, { __index = function(_, key)
             return methods[key] or (key:match("^[SCR]%a+$") and function() end) or nil
         end })
@@ -40,6 +58,33 @@ local function load(missing, withBar, saved)
         if missing[atlas] then return nil end
         return { leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 }
     end }
+    -- In combat the numbers are secret: a table can't be compared to a number.
+    local secret = {}
+    _G.issecretvalue = function(value) return value == secret end
+    _G.C_Spell = {
+        GetSpellCooldown = function(id)
+            local cd = game.cooldowns[id]
+            local seconds = game.combat and secret or (cd and 30 or 0)
+            return { isActive = cd ~= nil, isOnGCD = cd == "gcd", duration = seconds }
+        end,
+        GetSpellCooldownDuration = function(_, ignoreGCD) assert(ignoreGCD) return newDuration() end,
+        GetSpellName = function(id) return "Spell " .. id end,
+        GetSpellTexture = function() return 1 end,
+    }
+    _G.C_StringUtil = { CreateNumericRuleFormatter = widget }
+    _G.C_DurationUtil = { CreateDuration = newDuration, CreateDurationTextBinding = widget }
+    _G.C_Timer = { After = function(_, fn) table.insert(game.timers, fn) end }
+    _G.Enum = {
+        NumericRuleFormatRounding = { Up = 1, Down = 2 },
+        StatusBarInterpolation = { Immediate = 0 },
+        StatusBarTimerDirection = { RemainingTime = 1 },
+    }
+    _G.GetNumShapeshiftForms = function() return 1 end
+    _G.GetShapeshiftFormInfo = function() return 1, true, true, FORM_SPELL end
+    _G.GetTime = function() return 100 end
+    _G.InCombatLockdown = function() return game.combat end
+    _G.UnitClass = function() return "Warrior", "WARRIOR" end
+    _G.CreateSettingsListSectionHeaderInitializer = function() return {} end
     _G.MinimalSliderWithSteppersMixin = { Label = { Right = 1 } }
     _G.CreateSettingsButtonInitializer = function(_, _, click) checkButton = click return {} end
     _G.SettingsPanel = { GetLayout = function() return { AddInitializer = function() end } end }
@@ -57,13 +102,13 @@ local function load(missing, withBar, saved)
         RegisterAddOnCategory = function() end,
     }
     local ns = {}
-    for _, file in ipairs({ "Core", "Art", "Options" }) do
+    for _, file in ipairs({ "Core", "Art", "Cooldowns", "Options" }) do
         assert(loadfile("addon/Wyrmwork/" .. file .. ".lua"))(ADDON, ns)
     end
     handler(nil, "ADDON_LOADED", ADDON)
     handler(nil, "PLAYER_LOGIN")
     _G.print = realPrint
-    return ns, settings, log, checkButton
+    return ns, settings, log, checkButton, game
 end
 
 local tests = {}
@@ -113,6 +158,83 @@ function tests.works_without_the_crossbar()
     local ns, set, log = load({}, false)
     set.gryphonSize(120)
     assert(not ns.plate and log[4]:find("crossbar not found"))
+end
+
+local function cast(game, id, cooldown)
+    game.cooldowns[id] = cooldown
+    game.fire(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", id)
+    game.fire(nil, "SPELL_UPDATE_COOLDOWN", id)
+end
+
+function tests.lists_a_cooldown_after_its_first_use_in_combat()
+    local ns, set, _, _, game = load({}, true)
+    local C = ns.Cooldowns
+    game.combat = true
+    cast(game, 1, "gcd")
+    assert(#C.running == 0)
+    cast(game, 2, "real")
+    cast(game, 1, "gcd")
+    assert(#C.running == 1 and C.rows[1].shown and C.rows[1].label.text == "Spell 2")
+    assert(not set["SPELL_Spell 2"])
+    game.combat = false
+    game.fire(nil, "PLAYER_REGEN_ENABLED")
+    set["SPELL_Spell 2"](false)
+    assert(#C.running == 0 and not C.rows[1].shown)
+end
+
+function tests.finished_cooldowns_leave_the_list()
+    local ns, _, _, _, game = load({}, true)
+    local C = ns.Cooldowns
+    cast(game, 2, "real")
+    cast(game, 3, "real")
+    assert(C.rows[2].label.text == "Spell 3")
+    C.rows[1].swipe.OnCooldownDone()
+    for _, fn in ipairs(game.timers) do fn() end
+    assert(C.rows[1].label.text == "Spell 3" and not C.rows[2].shown)
+    game.cooldowns = {}
+    game.fire(nil, "SPELL_UPDATE_COOLDOWN")
+    assert(not C.rows[1].shown)
+end
+
+function tests.custom_art_test_hides_after_the_last_press()
+    local ns, _, log, _, game = load({}, true)
+    ns:TestCustomArt()
+    ns:TestCustomArt()
+    game.timers[1]()
+    assert(ns.test.shown)
+    game.timers[2]()
+    assert(not ns.test.shown and #log == 3)
+end
+
+function tests.stances_are_not_listed()
+    local ns, _, _, _, game = load({}, true)
+    cast(game, FORM_SPELL, "real")
+    assert(not next(ns.Cooldowns.spells))
+end
+
+function tests.row_limit_and_side()
+    local ns, set, _, _, game = load({}, true)
+    set.cooldownRows(3)
+    for id = 1, 5 do cast(game, id, "real") end
+    assert(#ns.Cooldowns.rows == 3)
+    set.cooldownRight(true)
+    assert(ns.Cooldowns.list.point[1] == "TOPRIGHT")
+    set.cooldowns(false)
+    assert(not ns.Cooldowns.list.shown)
+end
+
+function tests.sample_ends_in_combat_and_keeps_real_spells()
+    local ns, set, _, _, game = load({}, true)
+    local C = ns.Cooldowns
+    cast(game, 2, "real")
+    C:ShowSample()
+    assert(C.rows[3].shown and C.rows[1].label.text == "Sample cooldown 1")
+    set.cooldownX(100)
+    assert(C.rows[3].shown)
+    game.combat = true
+    game.fire(nil, "PLAYER_REGEN_DISABLED")
+    assert(C.rows[1].label.text == "Spell 2" and not C.rows[2].shown)
+    assert(not next(C.spells, (next(C.spells))))
 end
 
 local failed = 0
