@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Wyrmwork
+## Notes: Art test. Puts Forever's own dragon, stone and metal art around the gamepad crossbar.
+## Author: sajense
+## Version: @project-version@
+## SavedVariables: WyrmworkDB
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+Core.lua
+Art.lua
+Options.lua

@@ -1,0 +1,131 @@
+-- Wyrmwork: Blizzard's own art around the gamepad crossbar.
+-- Shared by every class. Display only: no secure frames, bindings or combat data.
+
+local _, WA = ...
+
+-- Every piece is an atlas named in Blizzard's Forever UI source.
+local ART = {
+    gryphonLeft = "ui-hud-actionbar-gryphon-left",
+    gryphonRight = "ui-hud-actionbar-gryphon-right",
+    wyvernLeft = "ui-hud-actionbar-wyvern-left",
+    wyvernRight = "ui-hud-actionbar-wyvern-right",
+    stone = "UI-Character-Info-Stat-StoneBG3",
+    metal = "UI-HUD-ActionBar-Frame",
+    bronze = "heavybronze-frame-basic",
+    ring = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold",
+    ringWinged = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold-Winged",
+}
+
+local CHECK = {
+    { "gryphons", "gryphonLeft", "gryphonRight" },
+    { "wyverns", "wyvernLeft", "wyvernRight" },
+    { "stone", "stone" },
+    { "metal frame", "metal" },
+    { "bronze frame", "bronze" },
+    { "portrait dragon", "ring" },
+    { "winged portrait dragon", "ringWinged" },
+}
+
+-- Blizzard's end cap size (Camelot/MainMenuBarEndCaps.xml).
+local CAP_WIDTH, CAP_HEIGHT = 154, 95
+-- How far the end caps overlap the plate, so they hug its edge.
+local CAP_OVERLAP = 40
+
+local function setArt(texture, key, shown)
+    local found = C_Texture.GetAtlasInfo(ART[key]) ~= nil
+    if shown and found then texture:SetAtlas(ART[key]) end
+    texture:SetShown(shown and found)
+end
+
+function WA:Report()
+    local found, missing = {}, {}
+    for _, piece in ipairs(CHECK) do
+        local ok = true
+        for i = 2, #piece do
+            if not C_Texture.GetAtlasInfo(ART[piece[i]]) then ok = false end
+        end
+        table.insert(ok and found or missing, piece[1])
+    end
+    print("|cffc79c6eWyrmwork|r found: " .. (#found > 0 and table.concat(found, ", ") or "none"))
+    print("|cffc79c6eWyrmwork|r missing: " .. (#missing > 0 and table.concat(missing, ", ") or "none"))
+    if not self.plate then
+        print("|cffc79c6eWyrmwork|r gamepad crossbar not found, so the bar art can't show.")
+    end
+    if not self.ring then
+        print("|cffc79c6eWyrmwork|r player portrait not found, so its dragon can't show.")
+    end
+end
+
+function WA:Create()
+    -- A child of the crossbar, so it shows, hides, moves and scales with it.
+    local bar = _G.GamepadMainActionBarFrame
+    if bar then
+        local plate = CreateFrame("Frame", nil, bar)
+        plate:SetFrameStrata("LOW")
+        plate:SetPoint("CENTER", bar.PageUnit or bar, "CENTER", 0, 0)
+        plate.stone = plate:CreateTexture(nil, "BACKGROUND")
+        plate.metal = plate:CreateTexture(nil, "BORDER")
+        plate.metal:SetAllPoints()
+        plate.bronze = plate:CreateTexture(nil, "BORDER")
+        plate.bronze:SetAllPoints()
+        plate.stone:SetPoint("TOPLEFT", 6, -6)
+        plate.stone:SetPoint("BOTTOMRIGHT", -6, 6)
+        plate.left = plate:CreateTexture(nil, "OVERLAY")
+        plate.right = plate:CreateTexture(nil, "OVERLAY")
+        self.plate = plate
+    end
+
+    local container = _G.PlayerFrame and _G.PlayerFrame.PlayerFrameContainer
+    if container and container.PlayerPortrait then
+        local holder = CreateFrame("Frame", nil, container)
+        holder:SetAllPoints()
+        holder:SetFrameLevel(container:GetFrameLevel() + 1)
+        self.ring = holder:CreateTexture(nil, "OVERLAY")
+        self.portrait = container.PlayerPortrait
+    end
+end
+
+local function applyPlate(plate, db)
+    plate:SetSize(db.plateWidth, db.plateHeight)
+    setArt(plate.stone, "stone", db.stone)
+    setArt(plate.bronze, "bronze", db.bronze)
+    setArt(plate.metal, "metal", db.metal and not plate.bronze:IsShown())
+
+    local kind = db.wyverns and "wyvern" or "gryphon"
+    setArt(plate.left, kind .. "Left", db.gryphons)
+    setArt(plate.right, kind .. "Right", db.gryphons)
+    local scale = db.gryphonSize / 100
+    local x = CAP_OVERLAP * scale - db.gryphonGap
+    for _, cap in ipairs({ plate.left, plate.right }) do
+        cap:SetSize(CAP_WIDTH * scale, CAP_HEIGHT * scale)
+        cap:ClearAllPoints()
+    end
+    plate.left:SetPoint("BOTTOMRIGHT", plate, "BOTTOMLEFT", x, db.gryphonHeight)
+    plate.right:SetPoint("BOTTOMLEFT", plate, "BOTTOMRIGHT", -x, db.gryphonHeight)
+end
+
+-- Blizzard draws this ring on the target's portrait, on the right of its
+-- frame. Yours is on the left, so the art is mirrored. Offsets are the
+-- target frame's own, measured from the portrait's centre.
+local function applyRing(ring, portrait, db)
+    local key = db.winged and "ringWinged" or "ring"
+    local info = C_Texture.GetAtlasInfo(ART[key])
+    if not (db.portrait and info) then
+        ring:Hide()
+        return
+    end
+    ring:SetAtlas(ART[key], true)
+    ring:SetTexCoord(info.rightTexCoord, info.leftTexCoord, info.topTexCoord, info.bottomTexCoord)
+    ring:ClearAllPoints()
+    if db.winged then
+        ring:SetPoint("TOPLEFT", portrait, "CENTER", -66, 44)
+    else
+        ring:SetPoint("TOPLEFT", portrait, "CENTER", -55, 49)
+    end
+    ring:Show()
+end
+
+function WA:Apply()
+    if self.plate then applyPlate(self.plate, self.db) end
+    if self.ring then applyRing(self.ring, self.portrait, self.db) end
+end
