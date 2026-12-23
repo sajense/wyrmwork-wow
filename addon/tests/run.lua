@@ -67,6 +67,19 @@ local function load(missing, withBar, saved, startInCombat, noHUD, withOriginal)
     _G.print = function(line) table.insert(log, line) end
     _G.CreateFrame = widget
     _G.GamepadMainActionBarFrame = withBar and widget() or nil
+    if withBar then
+        local page = widget()
+        game.compact = true
+        page.ShouldUseCompactLayout = function() return game.compact end
+        for _, name in ipairs({"TopCenteredAnchor", "LeftCenteredAnchor", "RightCenteredAnchor",
+            "BottomCenteredAnchor"}) do
+            local bar = widget()
+            bar.Left, bar.Right = widget(), widget()
+            page[name] = { Bar = bar }
+        end
+        _G.GamepadMainActionBarFrame.PageUnit = page
+        game.page = page
+    end
     local container = widget()
     container.PlayerPortrait = widget()
     container:SetSize(232, 100)
@@ -92,8 +105,12 @@ local function load(missing, withBar, saved, startInCombat, noHUD, withOriginal)
     _G.CompactPartyFrame = nil
     _G.CompactRaidFrameContainer = nil
     _G.CompactRaidGroupTypeEnum = { Raid = 1 }
-    for i = 1, 10 do _G["ChatFrame" .. i] = nil end
+    for i = 1, 10 do
+        _G["ChatFrame" .. i] = nil
+        _G["ChatFrame" .. i .. "Tab"] = nil
+    end
     _G.CompactRaidFrameManager = nil
+    _G.StatusTrackingBarManager = nil
     _G.SwingTimerMainHandFrame = nil
     _G.SwingTimerOffHandFrame = nil
     _G.SwingTimerRangedFrame = nil
@@ -158,6 +175,9 @@ local function load(missing, withBar, saved, startInCombat, noHUD, withOriginal)
     end
     handler(nil, "ADDON_LOADED", ADDON)
     handler(nil, "PLAYER_LOGIN")
+    -- Login no longer dumps diagnostics into the chat; request the testing report.
+    assert(#log == 0)
+    if not startInCombat then checkButton() end
     _G.print = realPrint
     game.settings, game.testingButtons = settings, testingButtons
     -- Hidden design values remain supported in saved variables; test them separately
@@ -542,15 +562,61 @@ function tests.drawers_chat_and_swing_art_uses_native_visibility()
     local ns, set, _, _, game = load({}, true, nil, false, false, true)
     local chat, drawer, prompt, swing = game.widget(), game.widget(), game.widget(), game.widget()
     _G.ChatFrame1, _G.SwingTimerMainHandFrame = chat, swing
+    _G.ChatFrame1Tab, chat.editBox = game.widget(), game.widget()
     _G.CompactRaidFrameManager = { displayFrame = drawer, GamepadInputIcon = prompt }
+    local xp = game.widget()
+    _G.StatusTrackingBarManager = { MainStatusTrackingBarContainer = xp }
     ns:Apply()
+    assert(ns.extras.borders[xp].complete and not xp.point)
     assert(#ns.extras.borders[chat].pieces == 8 and ns.extras.borders[drawer].complete)
+    assert(ns.extras.borders[chat].pieces[1].texture.point[4] == -4)
+    assert(ns.extras.borders[_G.ChatFrame1Tab].complete and ns.extras.borders[chat.editBox].complete)
+    assert(not chat.point and not chat.editBox.point and not _G.ChatFrame1Tab.point)
     assert(ns.extras.borders[prompt].pieces[1].texture.shown and ns.extras.swings[swing].texture.shown)
     drawer.shown = false
     ns:Apply()
     assert(not drawer.shown and prompt.shown)
     set.theme(5)
     assert(not ns.extras.borders[chat].pieces[1].texture.shown and not ns.extras.swings[swing].texture.shown)
+end
+
+function tests.compact_nests_follow_native_bar_edges_and_defer_changes()
+    local ns, set, _, _, game = load({}, true, nil, false, false, true)
+    local bar = game.page.BottomCenteredAnchor.Bar
+    local pair = ns.extras.nests[bar]
+    assert(pair[1].texture.shown and pair[2].texture.shown)
+    assert(pair[1].texture.point[2] == bar and pair[1].texture.point[3] == "BOTTOM")
+    assert(pair[2].texture.point[2] == bar and pair[2].texture.point[3] == "BOTTOMRIGHT")
+    assert(not bar.point and not bar.Left.point and not bar.Right.point)
+    game.combat = true
+    game.compact = false
+    ns.extras.watcher.OnUpdate(nil, 0.6)
+    assert(pair[1].texture.shown)
+    game.combat = false
+    ns.extras.watcher.OnUpdate(nil, 0.6)
+    assert(not pair[1].texture.shown)
+    game.compact = true
+    ns.extras.watcher.OnUpdate(nil, 0.6)
+    assert(pair[2].texture.shown)
+    set.theme(5)
+    assert(not pair[2].texture.shown)
+end
+
+function tests.nest_asset_missing_keeps_native_buttons_and_existing_forge()
+    local file = "Interface\\AddOns\\Wyrmwork\\Textures\\forged-nest.tga"
+    local ns, _, _, _, game = load({[file] = true}, true, nil, false, false, true)
+    local bar = game.page.BottomCenteredAnchor.Bar
+    local pair = ns.extras.nests[bar]
+    assert(not pair[1].texture.shown and not pair[2].texture.shown)
+    assert(bar.shown and ns.plate.forgedLeft.texture.shown)
+end
+
+function tests.original_steel_is_darker_without_changing_native_semantics()
+    local ns = load({}, true, nil, false, false, true)
+    assert(ns.plate.forgedLeft.texture.colour[1] < 0.7)
+    assert(ns.hud.playerOriginal.texture.colour[1] < 0.7)
+    assert(ns.hud.mapOriginal.texture.colour[1] < 0.8)
+    assert(ns.hud.player.width == 232 and ns.hud.map.width == 198)
 end
 
 local failed = 0

@@ -2,7 +2,7 @@
 
 <img src="docs/wyrmwork-logo.png" alt="Wyrmwork logo" width="240">
 
-Forged steel dragons and a sculpted dark-metal housing around the compact gamepad crossbar in
+Forged steel dragons and sculpted dark-metal controller surrounds around the compact crossbar in
 World of Warcraft: Forever, with matching unit frames, minimap and cooldown list.
 
 **Status: early test.** This version shows the artwork and a list of your
@@ -40,3 +40,15 @@ Copyright (c) 2026 sajense. All rights reserved. See [LICENSE](LICENSE).
 ### Iron Wyrm Reborn
 
 Original sculpted steel dragons and the shallow ember-inlaid cradle replace the old plate in Iron Wyrm, with matching portrait, minimap, cooldown, swing, compact party/raid, chat and group-manager art. Existing native controls, targeting and Edit Mode remain available. The left cooldown list follows visible group frames out of combat and reclaims the top-left space when solo. Other themes and Blizzard fallback are preserved.
+
+### Blackforge refinement
+
+The default Iron Wyrm uses darker steel, responsive original button nests in compact gamepad mode,
+a thicker fixed minimap rim, tidier native chat tabs and input trim, and a matching tracking-bar
+edge. No extra appearance sliders or automatic login diagnostics.
+
+For the approved compact layout, use the game's **Edit Mode** to place the Main Hand, Off Hand
+and Ranged swing timers below the player frame, make them narrower/shorter and set visibility to
+**In Combat**. Native Edit Mode owns these timers and saved positions; Wyrmwork does not force changes
+to them or remove native actions. Use **Show sample cooldowns** under Testing to check the side list
+before testing a real long cooldown.

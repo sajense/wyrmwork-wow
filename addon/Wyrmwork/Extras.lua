@@ -50,7 +50,8 @@ end
 
 -- Nine-slice atlas: corners stay square; only the straight middle of each edge stretches.
 -- The native background, input glyph, controls, text and focus remain above this art.
-local function makeBorder(frame, layer, corner)
+local function makeBorder(frame, layer, corner, padding)
+    padding = padding or 0
     local pieces, complete = {}, true
     local c = 30 / 256
     local function piece(l, r, t, b)
@@ -63,10 +64,10 @@ local function makeBorder(frame, layer, corner)
     local tl, tr = piece(0, c, 0, c), piece(1-c, 1, 0, c)
     local bl, br = piece(0, c, 1-c, 1), piece(1-c, 1, 1-c, 1)
     for _, tex in ipairs({tl, tr, bl, br}) do tex:SetSize(corner, corner) end
-    tl:SetPoint("TOPLEFT", frame, "TOPLEFT")
-    tr:SetPoint("TOPRIGHT", frame, "TOPRIGHT")
-    bl:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT")
-    br:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT")
+    tl:SetPoint("TOPLEFT", frame, "TOPLEFT", -padding, padding)
+    tr:SetPoint("TOPRIGHT", frame, "TOPRIGHT", padding, padding)
+    bl:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", -padding, -padding)
+    br:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", padding, -padding)
     local top, bottom = piece(c, 1-c, 0, c), piece(c, 1-c, 1-c, 1)
     top:SetPoint("TOPLEFT", tl, "TOPRIGHT")
     top:SetPoint("BOTTOMRIGHT", tr, "BOTTOMLEFT")
@@ -88,8 +89,52 @@ local function showBorder(border, enabled)
     end
 end
 
+-- The Forever action bar style resizes the standard bar from 208x68 to 266x86
+-- during modifier expansion. Anchor to its edges, not individual buttons that
+-- can move into flyouts. No geometry reads or combat callbacks are required.
+-- Source: ActionBarTemplates.xml, ActionBarStyles.lua, PageUnit.lua, ActionBar.lua.
+local function makeNests(bar)
+    local pair = {}
+    for i = 1, 2 do
+        local left = i == 1
+        local asset = WA:NewOriginal(bar, "forged-nest", "BACKGROUND", 0, 1, 192 / 256, -2)
+        local tex = asset.texture
+        tex:SetPoint("TOPLEFT", bar, left and "TOPLEFT" or "TOP", left and -10 or 1, 9)
+        tex:SetPoint("BOTTOMRIGHT", bar, left and "BOTTOM" or "BOTTOMRIGHT", left and -1 or 10, -9)
+        pair[i] = asset
+    end
+    return pair
+end
+
+function WA:RefreshNests()
+    if InCombatLockdown() or not self.extras then return end
+    local root = _G.GamepadMainActionBarFrame
+    local page = root and root.PageUnit
+    if not page or not page.ShouldUseCompactLayout then return end
+    local compact = page:ShouldUseCompactLayout()
+    local enabled = not issecretvalue(compact) and compact == true
+    -- Only normal pageable bars: don't decorate targeting rows, vehicle/possess
+    -- or stance overrides that have different shapes. Native visibility propagates.
+    for _, key in ipairs({"TopCenteredAnchor", "LeftCenteredAnchor", "RightCenteredAnchor",
+        "BottomCenteredAnchor"}) do
+        local anchor = page[key]
+        local bar = anchor and anchor.Bar
+        if bar and bar.Left and bar.Right then
+            local pair = self.extras.nests[bar]
+            if enabled and not pair then
+                pair = makeNests(bar)
+                self.extras.nests[bar] = pair
+            end
+            if pair then
+                local complete = enabled and pair[1].loaded and pair[2].loaded
+                for _, asset in ipairs(pair) do self:ShowOriginal(asset, complete) end
+            end
+        end
+    end
+end
+
 function WA:CreateExtras()
-    self.extras = { units = {}, borders = {}, swings = {} }
+    self.extras = { units = {}, borders = {}, swings = {}, nests = {} }
     -- Native groups are pooled and may only be created on joining a group. Poll
     -- our own frame, out of combat, to discover newly created native buttons.
     local watcher = CreateFrame("Frame")
@@ -105,14 +150,16 @@ function WA:CreateExtras()
     self.extras.watcher = watcher
 end
 
-local function addBorder(extras, frame, layer, size, alpha)
+local function addBorder(extras, frame, layer, size, alpha, padding)
     if frame and not extras.borders[frame] then
-        local border = makeBorder(frame, layer, size)
+        local border = makeBorder(frame, layer, size, padding)
         extras.borders[frame] = border
         if alpha then
             border.background = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
-            border.background:SetAllPoints(frame)
-            border.background:SetColorTexture(0.055, 0.045, 0.038, alpha)
+            local inset = padding or 0
+            border.background:SetPoint("TOPLEFT", frame, "TOPLEFT", -inset, inset)
+            border.background:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", inset, -inset)
+            border.background:SetColorTexture(0.035, 0.030, 0.027, alpha)
         end
         showBorder(border, true)
     end
@@ -121,6 +168,7 @@ end
 function WA:RefreshExtras()
     if InCombatLockdown() or not self.extras then return end
     local extras = self.extras
+    self:RefreshNests()
     forEachUnit(function(frame)
         if frame and frame.healthBar and frame.selectionHighlight and not extras.units[frame] then
             local trim = makeUnit(frame)
@@ -129,7 +177,22 @@ function WA:RefreshExtras()
         end
     end)
     -- Native chat windows retain tabs, input, scroll and visibility.
-    for i = 1, 10 do addBorder(extras, _G["ChatFrame" .. i], "BORDER", 10, 0.62) end
+    for i = 1, 10 do
+        local chat = _G["ChatFrame" .. i]
+        if chat then
+            -- Give native text breathing room; the native tabs and input preserve focus.
+            addBorder(extras, chat, "BORDER", 10, 0.72, 4)
+            addBorder(extras, _G["ChatFrame" .. i .. "Tab"], "BACKGROUND", 6)
+            addBorder(extras, chat.editBox, "BACKGROUND", 6, 0.72)
+        end
+    end
+    -- Mainline StatusTrackingBar.xml declares these two native containers.
+    -- Preserve bar fill, segments, fade, text and tooltips; add only thin exterior edging.
+    local tracking = _G.StatusTrackingBarManager
+    if tracking then
+        addBorder(extras, tracking.MainStatusTrackingBarContainer, "BORDER", 4)
+        addBorder(extras, tracking.SecondaryStatusTrackingBarContainer, "BORDER", 4)
+    end
     local manager = _G.CompactRaidFrameManager
     if manager then
         addBorder(extras, manager.displayFrame, "BORDER", 12, 0.76)
@@ -169,4 +232,19 @@ function WA:GroupCooldownSpace(left, width)
         end
     end)
     return top, math.max(0, bottom - top)
+end
+
+-- Only explicit testing diagnostics, no automatic chat spam or secret time reads.
+function WA:ReportExtras()
+    local extras = self.extras
+    if not extras then return end
+    local count = 0
+    for _, pair in pairs(extras.nests) do
+        if pair[1].texture:IsShown() then count = count + 1 end
+    end
+    print(("|cffc79c6eWyrmwork|r compact surrounds: %d bars"):format(count))
+    local cooldowns = self.Cooldowns
+    print(("|cffc79c6eWyrmwork|r cooldown list: %s, %d active, %d available rows"):format(
+        self.db.cooldowns and "enabled" or "hidden", #cooldowns.running,
+        cooldowns.spaceRows or self.db.cooldownRows))
 end

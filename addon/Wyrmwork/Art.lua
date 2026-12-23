@@ -117,6 +117,14 @@ end
 -- Original full-colour Iron Wyrm artwork. Other presets retain their existing art.
 function WA:NewOriginal(parent, file, layer, left, right, bottom, sublevel)
     local texture = parent:CreateTexture(nil, layer, nil, sublevel)
+    -- Tone down bright reflections seen on the Deck. The full-colour masters remain intact.
+    if file == "forged-dragon" or file == "forged-unit" then
+        texture:SetVertexColor(0.66, 0.63, 0.59)
+    elseif file == "forged-map" or file == "forged-cradle" then
+        texture:SetVertexColor(0.76, 0.70, 0.64)
+    elseif file ~= "forged-nest" then
+        texture:SetVertexColor(0.82, 0.76, 0.69)
+    end
     local asset = { texture = texture, loaded = texture:SetTexture(FILES .. file .. ".tga") }
     texture:SetTexCoord(left, right, 0, bottom)
     texture:Hide()
@@ -201,6 +209,7 @@ function WA:Report()
             state(plate.left), state(plate.stone), state(plate.metal), state(plate.bronze)))
     end
     self:ReportHUD()
+    self:ReportExtras()
 end
 
 function WA:Create()

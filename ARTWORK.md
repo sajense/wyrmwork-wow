@@ -250,3 +250,42 @@ All files are uncompressed type-2 32-bit top-left-origin TGA, straight alpha. Th
 **Group and auxiliary HUD.** Forever branch `Blizzard_UnitFrame/Shared/CompactPartyFrame.lua`, `CompactRaidGroup.xml`, `CompactUnitFrame.xml`, and `Blizzard_CompactRaidFrames/Blizzard_CompactRaidFrameContainer.lua` expose compact party/raid unit frames and `ApplyToFrames`. Skin only our own textures; native targeting, health, role/auras, range and selection remain untouched. Party has five units including self. Use out-of-combat discovery, native Edit Mode positioning, and place the add-on-owned left cooldown list below actual visible group units, reserving lower screen space for player/chat. Preserve native roster on collapse; `Blizzard_CompactRaidFrames/Mainline/Blizzard_CompactRaidFrameManager.xml` exposes displayFrame and GamepadInputIcon independently. No native bindings or menus opened by addon. `Blizzard_ChatFrameBase/Mainline/FloatingChatFrame.xml` provides ChatFrame1–10; original border and dark backing follow these native windows; tabs/input remain native. `Blizzard_SwingTimer/Blizzard_SwingTimer.xml` provides three native Edit Mode swing frames; trim only, never inspect durations. Native layout positioning (party/raid upper-left, swing meters below player) should be verified/adjusted in Edit Mode rather than overriding protected anchors or writing Blizzard layout fields.
 
 **Client QA still required**: all visual output at 1280×800; compare actual impact/geometry to approved art; native top row identification, trigger-expanded controls, BoilerDeck clearance and XP; character class/vehicle/rare/elite status, minimap markers and rotation; chat tabs, input and scroll; party/raid native D-pad selection and debuffs, manager collapsed/expanded, roster hide and growth, cooldown fit and behavior during combat; swing bars via native Edit Mode and real melee/ranged events. No game testing claimed.
+
+## Blackforge: live combat refinement
+
+The v0.6.0 Deck images confirm the 232×100 unit containers, fixed 198×198 map, cradle, chat
+and swing trim render in solo combat. Private photos remain unpublished. The art read much paler
+than the approved blackened-steel concept. Iron Wyrm now applies the following runtime RGB
+multipliers (alpha is unchanged): dragons/unit collars 0.66/0.63/0.59; cradle/map 0.76/0.70/0.64;
+row/group/border 0.82/0.76/0.69. Masters are preserved. The fixed ring extends to a 113-unit
+outer radius (clear inner radius 100); native markers and button frames must still be checked.
+
+- **New original controller nest**: `forged-nest.tga`, 256×256 canvas, 256×192 sampled region,
+  transparent outside the clipped dark steel and copper shape. Original `nest.png` master retained.
+  Forever `Blizzard_GamepadActionBars/ActionBarStyles.lua` lines 173–194 establish 208×68 collapsed
+  and 266×86 expanded bar geometry. `ActionBarTemplates.xml` and `PageUnit.lua` identify four
+  native pageable bars, plus special bars with different semantics. Add two background textures
+  per standard bar in compact mode only. Each covers its respective half, with 10-unit horizontal
+  and 9-unit vertical margins; anchor to native bar edges, not buttons that may move into flyouts.
+  The native bar's own visibility and geometry animate the art without running addon layout code
+  in combat. Other layouts, override bars, and themes remain native/previous art. No button or
+  binding fields are changed. Actual fit with expanded buttons and shoulder/class hints needs QA.
+- Widen the existing source annulus without painting inside the native map. Preserve compass center
+  and rotating-map behavior. Darken original chat panel with 4 logical units of padding, add matching
+  low-layer trim to native ChatFrame tabs/editBox (FloatingChatFrame.xml), and thin trim around the
+  main/secondary status tracking containers (StatusTrackingBar/Mainline/StatusTrackingBar.xml).
+  Native active-tab glow, chat focus, XP progress, tooltip and bar fade remain intact.
+- Automatic login chat diagnostics removed; use Check the art (includes nest and cooldown counts).
+  Previously working cooldown tracking is retained; new look was not tested with an active cooldown.
+- Swing timer source `Blizzard_SwingTimer/Blizzard_SwingTimer.xml` and
+  `Blizzard_EditMode/Shared/EditModeSystemTemplates.lua` lines 2772–2837 confirm native Edit Mode
+  owns placement, scale, width/height/title/time and visibility (Always/In Combat/Hidden).
+  Do not overwrite native layout fields, reparent timers, alter scripts or force repositioning.
+  Set compact swing bars below the player in native Edit Mode and choose In Combat visibility.
+  This is a manual native layout step, not an automatic relocation in this build. The separate
+  native cooldown row remains until identified in the client. Never hide actual action controls.
+
+QA: compare bright/dark screen, both trigger-expanded nests, all BoilerDeck grip and shoulder/class
+prompts, flyout/stance/targeting, compact vs non-compact, portrait combat/rare/elite flashes, XP
+and chat focus/input, map buttons and rotation, active long cooldown and sample, party/raid and
+drawer focus. No live verification of these changes yet.
