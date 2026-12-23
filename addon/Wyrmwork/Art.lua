@@ -217,14 +217,15 @@ local function applyPlate(plate, anchor, db)
     plate:SetSize(db.plateWidth, db.plateHeight)
     plate:ClearAllPoints()
     plate:SetPoint("CENTER", anchor, "CENTER", 0, db.plateOffset)
-    plate.stone:SetShown(db.stone)
+    local theme = WA.THEMES[math.floor(db.theme + 0.5)] or WA.THEMES[1]
+    local blizzard = theme.steel == nil
+    -- Preserve the old options, but never let their solid borders cover a custom theme.
+    plate.stone:SetShown(blizzard and db.stone and not not plate.hasStone)
     plate.fade:SetSize(db.plateWidth * FADE_SCALE, db.plateHeight * FADE_SCALE)
     plate.fade:SetAlpha(db.fade / 100)
     plate.fade:SetShown(plate.hasFade and db.fade > 0)
-    setArt(plate.bronze, "bronze", db.bronze)
-    setArt(plate.metal, "metal", db.metal and not plate.bronze:IsShown())
-
-    local theme = WA.THEMES[math.floor(db.theme + 0.5)] or WA.THEMES[1]
+    setArt(plate.bronze, "bronze", blizzard and db.bronze)
+    setArt(plate.metal, "metal", blizzard and db.metal and not plate.bronze:IsShown())
     local ours = theme.steel ~= nil and plate.hasDragons
     applyWyrmwork(plate, theme, db, db.gryphons and ours)
 
@@ -246,9 +247,10 @@ end
 -- frame. Yours is on the left, so the art is mirrored. Offsets are the
 -- target frame's own, measured from the portrait's centre.
 local function applyRing(ring, portrait, db)
+    local theme = WA.THEMES[math.floor(db.theme + 0.5)] or WA.THEMES[1]
     local key = db.winged and "ringWinged" or "ring"
     local info = C_Texture.GetAtlasInfo(ART[key])
-    if not (db.portrait and info) then
+    if not (theme.steel == nil and db.portrait and info) then
         ring:Hide()
         return
     end
@@ -264,6 +266,12 @@ local function applyRing(ring, portrait, db)
 end
 
 function WA:Apply()
+    -- These display-only textures are attached to native UI; defer changes in combat.
+    if InCombatLockdown() then
+        self.pendingArt = true
+        return
+    end
+    self.pendingArt = nil
     if self.plate then applyPlate(self.plate, self.anchor, self.db) end
     if self.ring then applyRing(self.ring, self.portrait, self.db) end
 end

@@ -15,9 +15,9 @@ local function newDuration()
     end })
 end
 
-local function load(missing, withBar, saved)
+local function load(missing, withBar, saved, startInCombat)
     local log, handler, settings, checkButton = {}, nil, {}, nil
-    local game = { cooldowns = {}, combat = false, timers = {} }
+    local game = { cooldowns = {}, combat = startInCombat or false, timers = {} }
     local function widget()
         local methods = {
             GetFrameLevel = function() return 1 end,
@@ -40,7 +40,10 @@ local function load(missing, withBar, saved)
             GetEffectiveScale = function() return 1 end,
             SetTexCoord = function(w, l, r) w.mirrored = l > r end,
             SetScript = function(w, script, fn)
-                if script == "OnEvent" then handler, game.fire = handler or fn, fn end
+                if script == "OnEvent" then
+                    handler, game.fire = handler or fn, fn
+                    game.core = handler
+                end
                 w[script] = fn
             end,
             SetText = function(w, text) w.text = text end,
@@ -130,13 +133,14 @@ function tests.shows_art_by_default()
     assert(not plate.left.shown and not plate.right.shown)
     assert(not ns.plate.stone.shown and not ns.plate.metal.shown)
     assert(not ns.plate.bronze.shown)
-    assert(ns.ring.shown and ns.ring.mirrored)
+    assert(not ns.ring.shown)
     assert(log[2]:find("missing: none"))
 end
 
 function tests.settings_change_the_art()
     local ns, set = load({}, true)
     set.theme(5)
+    assert(ns.ring.shown and ns.ring.mirrored)
     assert(ns.plate.left.shown and not ns.plate.dragonLeft.steel.shown and not ns.plate.ledgeLeft.steel.shown)
     set.wyverns(true)
     assert(ns.plate.left.atlas == "ui-hud-actionbar-wyvern-left")
@@ -150,6 +154,7 @@ end
 function tests.missing_art_is_reported_and_skipped()
     local ns, set, log = load({ ["heavybronze-frame-basic"] = true, ["ui-hud-actionbar-wyvern-left"] = true }, true)
     assert(log[2]:find("wyverns") and log[2]:find("bronze"))
+    set.theme(5)
     set.metal(true)
     set.bronze(true)
     assert(ns.plate.metal.shown and not ns.plate.bronze.shown)
@@ -198,13 +203,46 @@ function tests.old_sizes_reset_once()
     assert(ns.plate.width == 400)
 end
 
-function tests.black_box_turns_off_once_and_sizes_stay()
-    local saved = { layout = 2, plateWidth = 400, stone = true, metal = true, bronze = true }
+function tests.custom_themes_hide_legacy_art_without_losing_settings()
+    local saved = { layout = 2, plateWidth = 400, stone = true, metal = true, bronze = true, portrait = true }
     local ns, set = load({}, true, saved)
-    assert(ns.plate.width == 400 and not saved.stone and not saved.metal and not saved.bronze)
-    set.stone(true)
+    assert(ns.plate.width == 400 and saved.stone and saved.metal and saved.bronze and saved.portrait)
+    for theme = 1, 4 do
+        set.theme(theme)
+        assert(not ns.plate.stone.shown and not ns.plate.metal.shown and not ns.plate.bronze.shown)
+        assert(not ns.ring.shown)
+    end
+    set.theme(5)
+    assert(ns.plate.stone.shown and ns.plate.bronze.shown and ns.ring.shown)
+    set.bronze(false)
+    assert(ns.plate.metal.shown)
+    set.theme(1)
     ns = load({}, true, saved)
-    assert(ns.plate.stone.shown)
+    assert(not ns.plate.stone.shown and not ns.plate.metal.shown and saved.stone and saved.metal)
+end
+
+function tests.art_changes_are_deferred_in_combat()
+    local ns, set, _, _, game = load({}, true)
+    game.combat = true
+    set.theme(5)
+    set.plateWidth(420)
+    assert(ns.db.theme == 5 and ns.db.plateWidth == 420 and ns.pendingArt)
+    assert(ns.plate.dragonLeft.steel.shown and not ns.plate.left.shown and ns.plate.width == 350)
+    game.combat = false
+    game.core(nil, "PLAYER_REGEN_ENABLED")
+    assert(not ns.pendingArt and not ns.plate.dragonLeft.steel.shown and ns.plate.left.shown)
+    assert(ns.plate.width == 420)
+end
+
+function tests.art_creation_waits_if_login_is_in_combat()
+    local ns, set, _, _, game = load({}, true, nil, true)
+    assert(not ns.plate and not ns.ring and ns.pendingCreate)
+    set.theme(2)
+    game.combat = false
+    -- The diagnostic prints after the deferred creation.
+    game.core(nil, "PLAYER_REGEN_ENABLED")
+    assert(ns.plate.dragonLeft.steel.shown and not ns.pendingCreate and not ns.pendingArt)
+    assert(ns.db.theme == 2)
 end
 
 function tests.fade_can_be_turned_off()

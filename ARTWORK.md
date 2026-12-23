@@ -39,7 +39,7 @@ Measurements for the frames and the minimap are in issue #2 and move here once t
 | Stone | `Interface\FrameGeneral\UI-Background-Rock`, tiled | Off | Yes, looks flat and dark |
 | Metal border | `UI-HUD-ActionBar-Frame` | Off | Yes, as a thin line |
 | Bronze border | `heavybronze-frame-basic` | Off | Yes, thicker with corner pieces |
-| Portrait dragon | `UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold`, mirrored | On | Yes, in 0.1.0 |
+| Portrait dragon | `UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold`, mirrored | Blizzard theme only | Yes, in 0.1.0 |
 | Winged portrait dragon | `UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold-Winged`, mirrored | Off | Not yet |
 
 In 0.1.0 the stone area was a solid black box. It used `UI-Character-Info-Stat-StoneBG3`, drawn behind the metal
@@ -90,8 +90,8 @@ Steven uses the crossbar's **Compact** layout, so mock-ups should too. The full-
 - **Portrait dragon:** anchored to `PlayerFrame.PlayerFrameContainer.PlayerPortrait`. It must not cover the level
   badge, name or bars.
 - **Interaction:** art is display only. It takes no clicks or focus and never changes Blizzard's protected buttons.
-- **Combat:** the game hides many values from add-ons in combat. Static art and plain stretching fill textures are
-  safe. Art that depends on reading a value, such as health below 30%, is not.
+- **Combat:** art creation and layout changes are deferred until combat ends. Do not change protected native frames.
+  The game hides many values from add-ons in combat; do not read or compare secret values.
 
 ## 4. Custom texture requirements
 
@@ -140,17 +140,20 @@ Post these in issue #2:
 ## 7. Who does what
 
 - **Steven:** direction, in-game testing, and approval of every merge and release.
-- **Claude:** all code, pull requests, packaging and releases, including adding finished artwork.
-- **ChatGPT (Artwork):** visual proposals, original assets, export details and visual review, handed over in issue #2.
+- **ChatGPT:** lead developer and art director until Steven hands the project back to Claude. Implements code and artwork,
+  opens pull requests, verifies all CI jobs, and prepares release notes. Never merges, creates release tags or publishes.
+- **Claude:** development paused until Steven explicitly hands the project back.
 
-Both read the newest comments in issue #2 before starting work, and Claude checks them again before handing over
-anything to merge or release. Several collaborators post from Steven's account, so a comment there is not Steven's
-approval for merges or releases.
-
-Steven lets the two build unattended: when either one reports there that Steven approved a design or feature, the
-other can rely on it. This covers only comments from Steven's account. Merging and publishing stay with Steven.
+Read new issues, PRs and comments before development, and again before handover. Use one PR per release. Check APIs
+against Gethe/wow-ui-source's forever branch. Several collaborators post from Steven's account; their comments
+are not approval for merging or publishing. Steven alone performs those actions.
+When handing back to Claude, document progress, unfinished work, branches, known bugs and in-game tests in issue #2.
 
 ## 8. Still needed from the game
+
+Custom themes deliberately suppress legacy stone/metal/bronze borders and the gold portrait dragon without erasing
+those saved preferences. Selecting Blizzard restores them. Custom unit-frame and minimap overlays remain deferred
+until the exact native geometry is confirmed in game.
 
 - [ ] The new dragons, ledge and fade in each theme
 - [ ] **Check the art** output, which includes screen size, UI scale and the sizes of Blizzard's frame art

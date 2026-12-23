@@ -34,12 +34,14 @@ WA.DEFAULTS = {
 local LAYOUT = 3
 local CHANGED = {
     [2] = { "gryphonSize", "plateWidth", "plateHeight" },
-    [3] = { "stone", "metal", "bronze" },
+    -- Layout 3 hides the legacy art in custom themes without clearing its preferences.
+    [3] = {},
 }
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
+events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" and name == ADDON_NAME then
         WyrmworkDB = WyrmworkDB or {}
@@ -52,13 +54,26 @@ events:SetScript("OnEvent", function(_, event, name)
         end
         WA.db = WyrmworkDB
     elseif event == "PLAYER_LOGIN" then
-        WA:Create()
-        WA:Apply()
+        if InCombatLockdown() then
+            WA.pendingCreate = true
+        else
+            WA:Create()
+            WA:Apply()
+            WA:Report()
+        end
         WA:BuildOptions()
-        WA:Report()
         -- Last, so a problem here can't stop the art or the settings.
         WA.Cooldowns:Create()
         WA.Cooldowns:Apply()
         WA:ListCooldownSpells()
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if WA.pendingCreate then
+            WA.pendingCreate = nil
+            WA:Create()
+            WA:Apply()
+            WA:Report()
+        elseif WA.pendingArt then
+            WA:Apply()
+        end
     end
 end)
