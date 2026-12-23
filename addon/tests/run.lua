@@ -414,7 +414,7 @@ function tests.cooldown_art_matches_theme_and_falls_back()
     set.cooldownTrim(false)
     assert(row.border.shown and not row.trim.accent.shown and row.label.text == "Sample cooldown 1")
     local file = "Interface\\AddOns\\Wyrmwork\\Textures\\cooldown-trim-steel.tga"
-    ns, set, _, _, game = load({[file] = true}, true)
+    ns, _, _, _, game = load({[file] = true}, true)
     cast(game, 2, "real")
     row = ns.Cooldowns.rows[1]
     assert(row.border.shown and not row.trim.steel.shown and row.label.text == "Spell 2")
