@@ -1,4 +1,4 @@
--- Wyrmwork: Blizzard's own art around the gamepad crossbar.
+-- Wyrmwork: the art around the gamepad crossbar and on the player portrait.
 -- Shared by every class. Display only: no secure frames, bindings or combat data.
 
 local _, WA = ...
@@ -18,13 +18,39 @@ local ART = {
 -- The tiling rock from Forever's character window (Camelot/PaperDollFrame.xml).
 local STONE = "Interface\\FrameGeneral\\UI-Background-Rock"
 
--- Original test art, 128x64. Shows whether Forever loads our own texture files.
-local TEST_ART = "Interface\\AddOns\\Wyrmwork\\Textures\\dragon-test.tga"
-local TEST_SECONDS = 15
+-- Our own original art. The files are grey and white, and the theme colours them.
+local FILES = "Interface\\AddOns\\Wyrmwork\\Textures\\"
 
--- Our own soft-edged shape, tinted black. A little larger than the plate area.
-local FADE = "Interface\\AddOns\\Wyrmwork\\Textures\\crossbar-fade.tga"
+-- A soft-edged shape, tinted black. A little larger than the plate area.
+local FADE = "crossbar-fade-mask"
 local FADE_SCALE = 1.2
+
+-- Steel and accent colours, 0 to 255. Ashen Steel has no accent. The last
+-- theme has no colours: it uses Blizzard's own dragons and no ledge.
+WA.THEMES = {
+    { name = "Iron Wyrm", steel = { 219, 219, 219 }, accent = { 238, 160, 79 } },
+    { name = "Frostforged", steel = { 224, 238, 255 }, accent = { 110, 199, 255 } },
+    { name = "Obsidian", steel = { 166, 166, 183 }, accent = { 177, 126, 235 } },
+    { name = "Ashen Steel", steel = { 246, 246, 246 } },
+    { name = "Blizzard" },
+}
+
+-- The used part of each dragon file: 308x190 of 512x256 pixels, drawn at 2x.
+local DRAGON_U, DRAGON_V = 308 / 512, 190 / 256
+-- Less overlap than Blizzard's end caps, so the snout stays clear of the buttons.
+local DRAGON_OVERLAP = 22
+-- The base line under the claws, which sinks into the ledge.
+local DRAGON_BASE = 1
+
+-- The ledge file is 512x64 with 38 rows used, drawn at 2x. Its ends keep
+-- their shape and the middle stretches.
+local LEDGE_HEIGHT, LEDGE_END = 19, 24
+local LEDGE_U, LEDGE_V = 48 / 512, 38 / 64
+-- Above the plate's bottom edge, which puts it between the buttons and the
+-- swing timers.
+local LEDGE_RISE = 7
+-- How far the ledge reaches past the dragons.
+local LEDGE_MARGIN = 6
 
 -- Blizzard's art that ours will sit around. Its size is only known in the game.
 local MEASURE = {
@@ -55,6 +81,36 @@ local function setArt(texture, key, shown)
     texture:SetShown(shown and found)
 end
 
+-- A steel texture with its accent on top, both cut and placed the same way.
+local function newPiece(plate, file, layer, left, right, bottom)
+    local piece = {}
+    piece.steel = plate:CreateTexture(nil, layer, nil, 1)
+    piece.accent = plate:CreateTexture(nil, layer, nil, 2)
+    piece.loaded = true
+    for kind, texture in pairs({ steel = piece.steel, accent = piece.accent }) do
+        if not texture:SetTexture(FILES .. file .. "-" .. kind .. ".tga") then piece.loaded = false end
+        texture:SetTexCoord(left, right, 0, bottom)
+        texture:Hide()
+    end
+    return piece
+end
+
+local function showPiece(piece, theme, shown)
+    for kind, texture in pairs({ steel = piece.steel, accent = piece.accent }) do
+        local colour = theme[kind]
+        texture:SetShown(shown and colour ~= nil)
+        if colour then texture:SetVertexColor(colour[1] / 255, colour[2] / 255, colour[3] / 255) end
+    end
+end
+
+local function placePiece(piece, width, height, ...)
+    for _, texture in ipairs({ piece.steel, piece.accent }) do
+        texture:SetSize(width, height)
+        texture:ClearAllPoints()
+        texture:SetPoint(...)
+    end
+end
+
 function WA:Report()
     local found, missing = {}, {}
     for _, piece in ipairs(CHECK) do
@@ -67,6 +123,8 @@ function WA:Report()
     if self.plate then
         table.insert(self.plate.hasStone and found or missing, "stone")
         table.insert(self.plate.hasFade and found or missing, "crossbar fade")
+        table.insert(self.plate.hasDragons and found or missing, "Wyrmwork dragons")
+        table.insert(self.plate.hasLedge and found or missing, "steel ledge")
     end
     print("|cffc79c6eWyrmwork|r found: " .. (#found > 0 and table.concat(found, ", ") or "none"))
     print("|cffc79c6eWyrmwork|r missing: " .. (#missing > 0 and table.concat(missing, ", ") or "none"))
@@ -88,27 +146,6 @@ function WA:Report()
     end
 end
 
--- Above the menu, at double size, so edges are easy to judge.
-function WA:TestCustomArt()
-    if not self.test then
-        local test = CreateFrame("Frame", nil, UIParent)
-        test:SetFrameStrata("TOOLTIP")
-        test:SetSize(256, 128)
-        test:SetPoint("TOP", UIParent, "TOP", 0, -60)
-        test.art = test:CreateTexture(nil, "ARTWORK")
-        test.art:SetAllPoints()
-        self.test = test
-    end
-    local loaded = self.test.art:SetTexture(TEST_ART)
-    print("|cffc79c6eWyrmwork|r test dragon: " .. (loaded and "file accepted" or "file not accepted"))
-    self.test:Show()
-    self.testRun = (self.testRun or 0) + 1
-    local run = self.testRun
-    C_Timer.After(TEST_SECONDS, function()
-        if run == self.testRun then self.test:Hide() end
-    end)
-end
-
 function WA:Create()
     -- A child of the crossbar, so it shows, hides, moves and scales with it.
     local bar = _G.GamepadMainActionBarFrame
@@ -118,7 +155,7 @@ function WA:Create()
         self.anchor = bar.PageUnit or bar
         plate.fade = plate:CreateTexture(nil, "BACKGROUND", nil, -1)
         plate.fade:SetPoint("CENTER")
-        plate.hasFade = plate.fade:SetTexture(FADE)
+        plate.hasFade = plate.fade:SetTexture(FILES .. FADE .. ".tga")
         plate.fade:SetVertexColor(0, 0, 0)
         -- The metal art may have a dark middle, so the stone goes on top of it.
         plate.metal = plate:CreateTexture(nil, "BACKGROUND")
@@ -133,6 +170,13 @@ function WA:Create()
         plate.stone:SetVertTile(true)
         plate.left = plate:CreateTexture(nil, "OVERLAY")
         plate.right = plate:CreateTexture(nil, "OVERLAY")
+        plate.dragonLeft = newPiece(plate, "dragon-left", "OVERLAY", 0, DRAGON_U, DRAGON_V)
+        plate.dragonRight = newPiece(plate, "dragon-right", "OVERLAY", 0, DRAGON_U, DRAGON_V)
+        plate.hasDragons = plate.dragonLeft.loaded and plate.dragonRight.loaded
+        plate.ledgeLeft = newPiece(plate, "crossbar-ledge", "ARTWORK", 0, LEDGE_U, LEDGE_V)
+        plate.ledgeMiddle = newPiece(plate, "crossbar-ledge", "ARTWORK", LEDGE_U, 1 - LEDGE_U, LEDGE_V)
+        plate.ledgeRight = newPiece(plate, "crossbar-ledge", "ARTWORK", 1 - LEDGE_U, 1, LEDGE_V)
+        plate.hasLedge = plate.ledgeLeft.loaded and plate.ledgeMiddle.loaded and plate.ledgeRight.loaded
         self.plate = plate
     end
 
@@ -146,6 +190,29 @@ function WA:Create()
     end
 end
 
+-- Our dragons on a steel ledge. The ledge reaches under both dragons.
+local function applyWyrmwork(plate, theme, db, dragons)
+    local ledge = db.ledge and theme.steel ~= nil and plate.hasLedge
+    local scale = db.gryphonSize / 100
+    local width, height = CAP_WIDTH * scale, CAP_HEIGHT * scale
+    local x = DRAGON_OVERLAP * scale - db.gryphonGap
+    local y = LEDGE_RISE - DRAGON_BASE + db.gryphonHeight
+    showPiece(plate.dragonLeft, theme, dragons)
+    showPiece(plate.dragonRight, theme, dragons)
+    placePiece(plate.dragonLeft, width, height, "BOTTOMRIGHT", plate, "BOTTOMLEFT", x, y)
+    placePiece(plate.dragonRight, width, height, "BOTTOMLEFT", plate, "BOTTOMRIGHT", -x, y)
+
+    local length = db.plateWidth
+    if dragons then length = math.max(length, length + 2 * (width - x + LEDGE_MARGIN)) end
+    local middle = length - 2 * LEDGE_END
+    showPiece(plate.ledgeLeft, theme, ledge)
+    showPiece(plate.ledgeMiddle, theme, ledge)
+    showPiece(plate.ledgeRight, theme, ledge)
+    placePiece(plate.ledgeMiddle, middle, LEDGE_HEIGHT, "TOP", plate, "BOTTOM", 0, LEDGE_RISE)
+    placePiece(plate.ledgeLeft, LEDGE_END, LEDGE_HEIGHT, "TOPRIGHT", plate, "BOTTOM", -middle / 2, LEDGE_RISE)
+    placePiece(plate.ledgeRight, LEDGE_END, LEDGE_HEIGHT, "TOPLEFT", plate, "BOTTOM", middle / 2, LEDGE_RISE)
+end
+
 local function applyPlate(plate, anchor, db)
     plate:SetSize(db.plateWidth, db.plateHeight)
     plate:ClearAllPoints()
@@ -157,9 +224,14 @@ local function applyPlate(plate, anchor, db)
     setArt(plate.bronze, "bronze", db.bronze)
     setArt(plate.metal, "metal", db.metal and not plate.bronze:IsShown())
 
+    local theme = WA.THEMES[math.floor(db.theme + 0.5)] or WA.THEMES[1]
+    local ours = theme.steel ~= nil and plate.hasDragons
+    applyWyrmwork(plate, theme, db, db.gryphons and ours)
+
+    -- Blizzard's end caps, also the fallback if our files don't load.
     local kind = db.wyverns and "wyvern" or "gryphon"
-    setArt(plate.left, kind .. "Left", db.gryphons)
-    setArt(plate.right, kind .. "Right", db.gryphons)
+    setArt(plate.left, kind .. "Left", db.gryphons and not ours)
+    setArt(plate.right, kind .. "Right", db.gryphons and not ours)
     local scale = db.gryphonSize / 100
     local x = CAP_OVERLAP * scale - db.gryphonGap
     for _, cap in ipairs({ plate.left, plate.right }) do

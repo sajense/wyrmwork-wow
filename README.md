@@ -2,13 +2,13 @@
 
 <img src="docs/wyrmwork-logo.png" alt="Wyrmwork logo" width="240">
 
-Blizzard's own dragon, stone and metal artwork around the gamepad crossbar
-in World of Warcraft: Forever, with tools for each class to follow, warrior
-first.
+Forged steel dragons and a steel ledge around the gamepad crossbar in World
+of Warcraft: Forever, with tools for each class to follow, warrior first.
 
 **Status: early test.** This version shows the artwork and a list of your
-running cooldowns, on any class, so both can be judged in game. Nothing here ships Blizzard's art files: it
-uses the art already in the game.
+running cooldowns, on any class, so both can be judged in game. The dragons,
+ledge and fade are original art. Blizzard's own art is also available, and is
+used from the game, never copied.
 
 ## Install on Steam Deck (Decky Loader)
 
@@ -23,8 +23,9 @@ public, because the plugin downloads releases without signing in.
 
 ## Settings
 
-**Options → AddOns → Wyrmwork**: turn each piece of art on or off, resize
-it and move it. Everything works with the D-pad.
+**Options → AddOns → Wyrmwork**: pick a theme (Iron Wyrm, Frostforged,
+Obsidian, Ashen Steel or Blizzard), and turn each piece of art on or off,
+resize it and move it. Everything works with the D-pad.
 
 The **cooldown list** shows the icon, name and time left of each running
 cooldown at the side of the screen. A spell joins the list after its first

@@ -34,7 +34,7 @@ Measurements for the frames and the minimap are in issue #2 and move here once t
 
 | Piece | Source in the game | Default | Seen in game |
 | --- | --- | --- | --- |
-| Gryphon end caps | `ui-hud-actionbar-gryphon-left`, `-right` | On | Yes, in 0.1.0 |
+| Gryphon end caps | `ui-hud-actionbar-gryphon-left`, `-right` | Blizzard theme | Yes, in 0.1.0 |
 | Wyvern end caps | `ui-hud-actionbar-wyvern-left`, `-right` | Off | Yes |
 | Stone | `Interface\FrameGeneral\UI-Background-Rock`, tiled | Off | Yes, looks flat and dark |
 | Metal border | `UI-HUD-ActionBar-Frame` | Off | Yes, as a thin line |
@@ -45,10 +45,30 @@ Measurements for the frames and the minimap are in issue #2 and move here once t
 In 0.1.0 the stone area was a solid black box. It used `UI-Character-Info-Stat-StoneBG3`, drawn behind the metal
 art. Either could have caused the black box, and the exact cause is not confirmed.
 
+### Original art
+
+Made by ChatGPT (Artwork) and handed over in issue #2. Files are in `addon/Wyrmwork/Textures/`. None has been seen
+in game yet.
+
+| File | Canvas | Used area | Drawn as |
+| --- | --- | --- | --- |
+| `crossbar-fade-mask` | 256 x 128 | All | Tinted black, 50% by default |
+| `crossbar-ledge-steel`, `-accent` | 512 x 64 | 512 x 38 | Fixed 48 px ends, stretched middle |
+| `dragon-left-steel`, `-accent` | 512 x 256 | 308 x 190 | Two layers, same place |
+| `dragon-right-steel`, `-accent` | 512 x 256 | 308 x 190 | Two layers, same place |
+
+| Theme | Steel (RGB) | Accent (RGB) |
+| --- | --- | --- |
+| Iron Wyrm (default) | 219, 219, 219 | 238, 160, 79 |
+| Frostforged | 224, 238, 255 | 110, 199, 255 |
+| Obsidian | 166, 166, 183 | 177, 126, 235 |
+| Ashen Steel | 246, 246, 246 | None |
+
 ## 3. Geometry
 
 Sizes are UI units, not pixels. Steven's Deck runs 1280 x 800 at UI scale 1.00 (game 1.60.1, build 71619). WoW's
-screen is 768 units high at scale 1, so one unit is about 1.04 pixels. Positions are measured from the centre of `GamepadMainActionBarFrame.PageUnit`, with y pointing up.
+screen is 768 units high at scale 1, so one unit is about 1.04 pixels. Positions are measured from the centre of
+`GamepadMainActionBarFrame.PageUnit`, with y pointing up.
 
 Steven uses the crossbar's **Compact** layout, so mock-ups should too. The full-size layout is not designed yet.
 
@@ -56,8 +76,9 @@ Steven uses the crossbar's **Compact** layout, so mock-ups should too. The full-
 | --- | --- | --- |
 | Crossbar art area | 350 x 160, centred at (0, -28), adjustable | Add-on default |
 | Fade | 1.2 times the crossbar art area, opacity 0 to 100% | Add-on default |
-| Ledge (planned) | About y -102 to -120, 16 to 18 units high | Free space |
-| End caps | 154 x 95 at 100% size, default 90%, bottom-aligned with the border and overlapping its edge | Add-on default |
+| Ledge | y -101 to -120, reaches 6 units past the dragons on each side | Add-on default |
+| Wyrmwork dragons | 154 x 95 at 100% size, default 90%, standing on the ledge | Add-on default |
+| Blizzard's end caps | 154 x 95 at 100% size, default 90%, bottom-aligned with the border and overlapping its edge | Add-on default |
 | Buttons at rest | x -108 to +100, y -92 to -24 | Blizzard's source |
 | Buttons while a trigger is held | x -140 to +130, y -101 to -15 | Blizzard's source |
 | Icon row and targeting buttons | Up to about y +36 | Screenshot |
@@ -65,7 +86,7 @@ Steven uses the crossbar's **Compact** layout, so mock-ups should too. The full-
 | Swing timer bars (Blizzard) | Start at about y -121, then the XP bar | Screenshot |
 
 - **Parent:** the art is a child of the crossbar, so it moves, hides and scales with it.
-- **Layers, back to front:** fade, metal border, stone, bronze border, end caps. All sit in LOW strata, below the buttons.
+- **Layers, back to front:** fade, metal border, stone, bronze border, ledge, dragons. All sit in LOW strata, below the buttons.
 - **Portrait dragon:** anchored to `PlayerFrame.PlayerFrameContainer.PlayerPortrait`. It must not cover the level
   badge, name or bars.
 - **Interaction:** art is display only. It takes no clicks or focus and never changes Blizzard's protected buttons.
@@ -76,7 +97,7 @@ Steven uses the crossbar's **Compact** layout, so mock-ups should too. The full-
 
 | Topic | Requirement |
 | --- | --- |
-| Format | 32-bit TGA with alpha, uncompressed or RLE. **Unverified on Forever** until a small test texture loads. |
+| Format | 32-bit uncompressed TGA with alpha. Seen working in game on 23 December 2026 (0.2.0, game 1.60.1). |
 | Theme layers | A light grey steel file and a separate white accent file, so each theme can tint them. |
 | Canvas | Width and height each a power of two. Stay at or below 512, since no maximum is confirmed. |
 | Resolution | Draw at 2x the displayed size. |
@@ -131,7 +152,7 @@ other can rely on it. This covers only comments from Steven's account. Merging a
 
 ## 8. Still needed from the game
 
-- [ ] **Test custom art** and the new fade
+- [ ] The new dragons, ledge and fade in each theme
 - [ ] **Check the art** output, which includes screen size, UI scale and the sizes of Blizzard's frame art
 - [ ] Winged portrait option
 - [ ] Close-up while a trigger is held, to check the larger buttons against the border

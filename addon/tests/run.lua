@@ -26,7 +26,16 @@ local function load(missing, withBar, saved)
             Show = function(w) w.shown = true end,
             Hide = function(w) w.shown = false end,
             SetAtlas = function(w, a) assert(not missing[a], a) w.atlas = a end,
-            SetTexture = function(_, file) return not missing[file] end,
+            SetTexture = function(_, file)
+                -- Our own files must be in the add-on folder.
+                local own = tostring(file):match("^Interface\\AddOns\\(.+)$")
+                if own then assert(io.open("addon/" .. own:gsub("\\", "/"), "rb"), file):close() end
+                return not missing[file]
+            end,
+            SetVertexColor = function(w, r, g, b)
+                assert(r <= 1 and g <= 1 and b <= 1)
+                w.colour = { r, g, b }
+            end,
             SetSize = function(w, width, height) w.width, w.height = width, height end,
             GetEffectiveScale = function() return 1 end,
             SetTexCoord = function(w, l, r) w.mirrored = l > r end,
@@ -115,7 +124,10 @@ local tests = {}
 
 function tests.shows_art_by_default()
     local ns, _, log = load({}, true)
-    assert(ns.plate.left.shown and ns.plate.right.shown and ns.plate.fade.shown)
+    local plate = ns.plate
+    assert(plate.dragonLeft.steel.shown and plate.dragonRight.accent.shown and plate.fade.shown)
+    assert(plate.ledgeLeft.steel.shown and plate.ledgeMiddle.accent.shown and plate.ledgeRight.steel.shown)
+    assert(not plate.left.shown and not plate.right.shown)
     assert(not ns.plate.stone.shown and not ns.plate.metal.shown)
     assert(not ns.plate.bronze.shown)
     assert(ns.ring.shown and ns.ring.mirrored)
@@ -124,6 +136,8 @@ end
 
 function tests.settings_change_the_art()
     local ns, set = load({}, true)
+    set.theme(5)
+    assert(ns.plate.left.shown and not ns.plate.dragonLeft.steel.shown and not ns.plate.ledgeLeft.steel.shown)
     set.wyverns(true)
     assert(ns.plate.left.atlas == "ui-hud-actionbar-wyvern-left")
     set.bronze(true)
@@ -139,6 +153,34 @@ function tests.missing_art_is_reported_and_skipped()
     set.metal(true)
     set.bronze(true)
     assert(ns.plate.metal.shown and not ns.plate.bronze.shown)
+end
+
+function tests.themes_only_change_colours()
+    local ns, set = load({}, true)
+    local dragon, ledge = ns.plate.dragonLeft, ns.plate.ledgeMiddle
+    local width, length, red = dragon.steel.width, ledge.steel.width, dragon.accent.colour[1]
+    set.theme(2)
+    assert(dragon.accent.shown and dragon.accent.colour[1] ~= red)
+    set.theme(4)
+    assert(dragon.steel.shown and not dragon.accent.shown and not ledge.accent.shown)
+    assert(dragon.steel.width == width and ledge.steel.width == length)
+end
+
+function tests.ledge_reaches_under_the_dragons()
+    local ns, set = load({}, true)
+    local ledge = ns.plate.ledgeMiddle.steel
+    assert(ledge.width + 48 > 350 + 2 * 100)
+    set.gryphons(false)
+    assert(ledge.shown and ledge.width + 48 == 350)
+    set.ledge(false)
+    assert(not ledge.shown)
+end
+
+function tests.blizzard_dragons_replace_ours_if_a_file_fails()
+    local file = "Interface\\AddOns\\Wyrmwork\\Textures\\dragon-left-steel.tga"
+    local ns, _, log = load({ [file] = true }, true)
+    assert(ns.plate.left.shown and ns.plate.right.shown and not ns.plate.dragonRight.steel.shown)
+    assert(ns.plate.ledgeLeft.steel.shown and log[2]:find("Wyrmwork dragons"))
 end
 
 function tests.missing_stone_is_reported()
@@ -211,16 +253,6 @@ function tests.finished_cooldowns_leave_the_list()
     game.cooldowns = {}
     game.fire(nil, "SPELL_UPDATE_COOLDOWN")
     assert(not C.rows[1].shown)
-end
-
-function tests.custom_art_test_hides_after_the_last_press()
-    local ns, _, log, _, game = load({}, true)
-    ns:TestCustomArt()
-    ns:TestCustomArt()
-    game.timers[1]()
-    assert(ns.test.shown)
-    game.timers[2]()
-    assert(not ns.test.shown and #log == 4)
 end
 
 function tests.stances_are_not_listed()

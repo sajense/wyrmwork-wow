@@ -5,6 +5,8 @@
 local ADDON_NAME, WA = ...
 
 WA.DEFAULTS = {
+    theme = 1, -- a position in WA.THEMES
+    ledge = true,
     gryphons = true,
     wyverns = false,
     gryphonSize = 90,
