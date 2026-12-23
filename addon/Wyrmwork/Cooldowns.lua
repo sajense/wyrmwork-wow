@@ -1,0 +1,235 @@
+-- Wyrmwork: a list of running cooldowns at the side of the screen.
+-- Shared by every class. It learns a spell the first time its cooldown runs.
+--
+-- Cooldown times can be secret in combat, so this never reads them. It hands
+-- Blizzard's duration objects to a bar, a text binding and an icon swipe.
+-- Only isActive and isOnGCD are read, which are never secret.
+
+local _, WA = ...
+
+local C = { spells = {}, running = {}, rows = {} }
+WA.Cooldowns = C
+
+local ROW_WIDTH, ROW_HEIGHT, ROW_GAP = 200, 26, 4
+local GLOBAL_COOLDOWN = 1.5
+local SAMPLE_SECONDS = { 8, 45, 95 }
+
+local function buildTimeFormat()
+    local down, up = Enum.NumericRuleFormatRounding.Down, Enum.NumericRuleFormatRounding.Up
+    local formatter = C_StringUtil.CreateNumericRuleFormatter()
+    formatter:SetBreakpoints({
+        { threshold = 0, step = 1, rounding = up, format = "%.0f" },
+        { threshold = 60, step = 1, rounding = up, format = "%.0f:%02.0f", components = {
+            { div = 60, step = 1, rounding = down },
+            { mod = 60, step = 1, rounding = down },
+        } },
+    })
+    return formatter
+end
+
+-- Uses the swing timers' art, so it matches what Forever already shows.
+local function createRow(list, index)
+    local row = CreateFrame("Frame", nil, list)
+    row:SetSize(ROW_WIDTH, ROW_HEIGHT)
+    row:SetPoint("TOP", list, "TOP", 0, -(index - 1) * (ROW_HEIGHT + ROW_GAP))
+
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(ROW_HEIGHT, ROW_HEIGHT)
+    row.icon:SetPoint("LEFT")
+    row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    row.swipe = CreateFrame("Cooldown", nil, row, "CooldownFrameTemplate")
+    row.swipe:SetAllPoints(row.icon)
+    row.swipe:SetHideCountdownNumbers(true)
+    row.swipe:SetDrawEdge(false)
+    row.swipe:SetScript("OnCooldownDone", function() C:Finish(row.name) end)
+
+    local holder = CreateFrame("Frame", nil, row)
+    holder:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 2, 0)
+    holder:SetPoint("BOTTOMRIGHT")
+    local background = holder:CreateTexture(nil, "BACKGROUND")
+    background:SetAtlas("ui-swingtimerbar-background")
+    background:SetAllPoints()
+    local border = holder:CreateTexture(nil, "BORDER")
+    border:SetAtlas("ui-swingtimerbar-frame")
+    border:SetAllPoints()
+
+    row.bar = CreateFrame("StatusBar", nil, holder)
+    row.bar:SetPoint("TOPLEFT", 5, -4)
+    row.bar:SetPoint("BOTTOMRIGHT", -5, 4)
+    row.bar:SetStatusBarTexture("ui-swingtimerbar-filling-mainhand")
+
+    row.time = row.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
+    row.time:SetPoint("RIGHT", -5, 0)
+    row.label = row.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
+    row.label:SetPoint("LEFT", 5, 0)
+    row.label:SetPoint("RIGHT", -48, 0)
+    row.label:SetJustifyH("LEFT")
+    row.label:SetWordWrap(false)
+
+    row.binding = C_DurationUtil.CreateDurationTextBinding()
+    row.binding:SetFormatter(C.timeFormat)
+    row.binding:SetFontString(row.time)
+    row.binding:SetExpiredText("")
+    row.binding:SetZeroDurationText("")
+    return row
+end
+
+local function showRow(row, name, spellID, duration)
+    row.name = name
+    row.icon:SetTexture(C_Spell.GetSpellTexture(spellID))
+    row.label:SetText(name)
+    row.bar:SetTimerDuration(duration, Enum.StatusBarInterpolation.Immediate,
+        Enum.StatusBarTimerDirection.RemainingTime)
+    row.binding:SetDuration(duration)
+    row.binding:SetEnabled(true)
+    row.swipe:SetCooldownFromDurationObject(duration)
+    row:Show()
+end
+
+local function hideRow(row)
+    row.name = nil
+    row.binding:SetEnabled(false)
+    row:Hide()
+end
+
+function C:Draw()
+    local shown = 0
+    for _, name in ipairs(self.running) do
+        if shown >= WA.db.cooldownRows then break end
+        local spell = self.spells[name]
+        local duration = self.sample and self.sample[name] or C_Spell.GetSpellCooldownDuration(spell.id, true)
+        if duration then
+            shown = shown + 1
+            self.rows[shown] = self.rows[shown] or createRow(self.list, shown)
+            showRow(self.rows[shown], name, spell.id, duration)
+        end
+    end
+    for i = shown + 1, #self.rows do hideRow(self.rows[i]) end
+end
+
+function C:Apply()
+    if not self.list then return end
+    local db, list = WA.db, self.list
+    list:SetScale(db.cooldownScale / 100)
+    list:ClearAllPoints()
+    if db.cooldownRight then
+        list:SetPoint("TOPRIGHT", UIParent, "RIGHT", -db.cooldownX, db.cooldownY)
+    else
+        list:SetPoint("TOPLEFT", UIParent, "LEFT", db.cooldownX, db.cooldownY)
+    end
+    list:SetShown(db.cooldowns)
+    self:Scan()
+end
+
+-- True while the spell's own cooldown runs. The global cooldown doesn't count.
+local function isRunning(spellID)
+    local info = C_Spell.GetSpellCooldown(spellID)
+    if not info or not info.isActive or info.isOnGCD then return false end
+    local seconds = info.duration
+    return issecretvalue(seconds) or seconds > GLOBAL_COOLDOWN
+end
+
+local function indexOf(list, name)
+    for i, value in ipairs(list) do
+        if value == name then return i end
+    end
+end
+
+-- Newest cooldowns go to the bottom. Sorting by time left would need secret values.
+function C:Scan()
+    if self.sample or not WA.db.cooldowns then return end
+    local cast = self.lastCast
+    if cast and not self.spells[cast.name] and isRunning(cast.id) then
+        self.spells[cast.name] = { id = cast.id, show = true }
+        self.unlisted = true
+    end
+    for name, spell in pairs(self.spells) do
+        local index = indexOf(self.running, name)
+        local running = spell.show and isRunning(spell.id)
+        if running and not index then
+            table.insert(self.running, name)
+        elseif index and not running then
+            table.remove(self.running, index)
+        end
+    end
+    self:Draw()
+end
+
+function C:Finish(name)
+    -- Wait until the icon swipe has finished its own update.
+    C_Timer.After(0, function()
+        local index = indexOf(self.running, name)
+        if not index then return end
+        table.remove(self.running, index)
+        if self.sample and #self.running == 0 then self:EndSample() else self:Draw() end
+    end)
+end
+
+-- Stances and forms all share a one-second cooldown, which is only noise here.
+local function isForm(spellID)
+    for i = 1, GetNumShapeshiftForms() do
+        local _, _, _, formSpell = GetShapeshiftFormInfo(i)
+        if not issecretvalue(formSpell) and formSpell == spellID then return true end
+    end
+    return false
+end
+
+function C:Remember(spellID)
+    if issecretvalue(spellID) or not spellID or isForm(spellID) then return end
+    local name = C_Spell.GetSpellName(spellID)
+    if not name then return end
+    self.lastCast = { name = name, id = spellID }
+    -- Keeps the rank you use.
+    if self.spells[name] then self.spells[name].id = spellID end
+end
+
+function C:ShowSample()
+    if InCombatLockdown() or not WA.db.cooldowns then return end
+    self:EndSample()
+    self.sample, self.running = {}, {}
+    self.realSpells, self.spells = self.spells, {}
+    for i, seconds in ipairs(SAMPLE_SECONDS) do
+        local name = "Sample cooldown " .. i
+        local duration = C_DurationUtil.CreateDuration()
+        duration:SetTimeFromStart(GetTime(), seconds)
+        self.sample[name], self.spells[name] = duration, { id = 6603 }
+        table.insert(self.running, name)
+    end
+    self:Draw()
+end
+
+function C:EndSample()
+    if not self.sample then return end
+    self.spells, self.realSpells, self.sample, self.running = self.realSpells, nil, nil, {}
+    self:Scan()
+end
+
+function C:Create()
+    local _, class = UnitClass("player")
+    WA.db.cooldownSpells = WA.db.cooldownSpells or {}
+    WA.db.cooldownSpells[class] = WA.db.cooldownSpells[class] or {}
+    self.spells = WA.db.cooldownSpells[class]
+    self.timeFormat = buildTimeFormat()
+
+    local list = CreateFrame("Frame", nil, UIParent)
+    list:SetSize(ROW_WIDTH, ROW_HEIGHT)
+    list:SetFrameStrata("LOW")
+    self.list = list
+
+    list:RegisterEvent("SPELL_UPDATE_COOLDOWN")
+    list:RegisterEvent("PLAYER_REGEN_DISABLED")
+    list:RegisterEvent("PLAYER_REGEN_ENABLED")
+    list:RegisterEvent("PLAYER_ENTERING_WORLD")
+    list:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+    list:SetScript("OnEvent", function(_, event, ...)
+        if event == "UNIT_SPELLCAST_SUCCEEDED" then
+            local _, _, spellID = ...
+            C:Remember(spellID)
+        elseif event == "PLAYER_REGEN_DISABLED" then
+            C:EndSample()
+        else
+            C:Scan()
+            if C.unlisted and not InCombatLockdown() then WA:ListCooldownSpells() end
+        end
+    end)
+end

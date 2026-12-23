@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Wyrmwork
-## Notes: Art test. Puts Forever's own dragon, stone and metal art around the gamepad crossbar.
+## Notes: Dragon, stone and metal art around the gamepad crossbar, and a list of your running cooldowns.
 ## Author: sajense
 ## Version: @project-version@
 ## SavedVariables: WyrmworkDB
@@ -8,4 +8,5 @@
 
 Core.lua
 Art.lua
+Cooldowns.lua
 Options.lua

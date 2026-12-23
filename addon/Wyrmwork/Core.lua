@@ -19,6 +19,12 @@ WA.DEFAULTS = {
     plateOffset = -28,
     portrait = true,
     winged = false,
+    cooldowns = true,
+    cooldownRight = false,
+    cooldownRows = 6,
+    cooldownScale = 100,
+    cooldownX = 16,
+    cooldownY = 150,
 }
 
 -- Sizes whose defaults changed since 0.1.0, which saved every default.
@@ -44,5 +50,9 @@ events:SetScript("OnEvent", function(_, event, name)
         WA:Apply()
         WA:BuildOptions()
         WA:Report()
+        -- Last, so a problem here can't stop the art or the settings.
+        WA.Cooldowns:Create()
+        WA.Cooldowns:Apply()
+        WA:ListCooldownSpells()
     end
 end)
