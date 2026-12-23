@@ -1,5 +1,7 @@
 # Wyrmwork
 
+<img src="docs/wyrmwork-logo.png" alt="Wyrmwork logo" width="240">
+
 Blizzard's own dragon, stone and metal artwork around the gamepad crossbar
 in World of Warcraft: Forever, with tools for each class to follow, warrior
 first.
