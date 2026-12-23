@@ -79,7 +79,6 @@ events:SetScript("OnEvent", function(_, event, name)
         else
             WA:Create()
             WA:Apply()
-            WA:Report()
         end
         WA:BuildOptions()
         -- Last, so a problem here can't stop the art or the settings.
@@ -91,7 +90,6 @@ events:SetScript("OnEvent", function(_, event, name)
             WA.pendingCreate = nil
             WA:Create()
             WA:Apply()
-            WA:Report()
         elseif WA.pendingArt then
             WA:Apply()
         end

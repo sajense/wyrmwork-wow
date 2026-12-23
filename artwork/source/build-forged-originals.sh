@@ -29,7 +29,7 @@ convert "$src/frame-atlas.png" -crop 480x480+866+25 +repage -resize 432x432! \
     -background none -gravity center -extent 512x512 "$tmp/map.png"
 convert -size 512x512 xc:none -fill white -draw 'circle 256,256 456,256' "$tmp/map-mask.png"
 # Compress the source annulus outwards to keep the entire native map clear.
-convert "$tmp/map.png" -channel RGBA -fx 'rad=hypot(i-255.5,j-255.5); rr=155+(rad-198)*54/18; rad<198||rad>216?0:p{255.5+(i-255.5)*rr/rad,255.5+(j-255.5)*rr/rad}' "$tmp/map-compressed.png"
+convert "$tmp/map.png" -channel RGBA -fx 'rad=hypot(i-255.5,j-255.5); rr=155+(rad-198)*54/28; rad<198||rad>226?0:p{255.5+(i-255.5)*rr/rad,255.5+(j-255.5)*rr/rad}' "$tmp/map-compressed.png"
 convert "$tmp/map-compressed.png" "$tmp/map-mask.png" -compose DstOut -composite "$tmp/map-clear.png"
 tga "$tmp/map-clear.png" forged-map
 
@@ -51,3 +51,9 @@ convert -size 144x72 xc:none -fill white -draw 'rectangle 4,4 139,67' "$tmp/grou
 convert "$tmp/group.png" "$tmp/group-mask.png" -compose DstOut -composite "$tmp/group-clear.png"
 pad "$tmp/group-clear.png" 256x128 "$tmp/group-pad.png"
 tga "$tmp/group-pad.png" forged-group
+
+# Single original shallow controller nest. Native bars supply all eight buttons.
+# Its 256x192 used area matches the native collapsed/expanded group footprint.
+convert "$src/nest.png" -trim +repage -resize 256x192! "$tmp/nest.png"
+pad "$tmp/nest.png" 256x256 "$tmp/nest-pad.png"
+tga "$tmp/nest-pad.png" forged-nest
