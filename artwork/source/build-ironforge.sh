@@ -9,7 +9,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 tga() {
-    convert "$1" -alpha on -depth 8 -type TrueColorAlpha -compress none "$dest/$2.tga"
+    convert "$1" -channel RGB -evaluate multiply 0.62 +channel -alpha on -depth 8 -type TrueColorAlpha -compress none "$dest/$2.tga"
 }
 # Remove stray specks outside the shapes, retaining the original soft alpha at their edges.
 cut() {

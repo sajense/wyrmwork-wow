@@ -400,3 +400,53 @@ sources linked above. Preserve `WyrmworkDB` and all native layouts.
 clearance, LT/RT/both and BoilerDeck bindings in/out of combat, vehicle/possess/stance and
 targeting/shortcut bars (shell persists underneath; native special content remains), native
 minimap hints/coordinates, and party/raid drawer expansion. No private images are in the repo.
+
+## Charcoal suite — v0.10.0 candidate
+
+Steven's v0.9 combat test confirmed the side cooldown list, but showed the
+native action icons underneath the decorative diamond in the unmodified
+state. It also exposed detached chat edges, the original segmented XP
+bar, mismatched swing timers and not yet themed nameplates and auras.
+The potion cooldown displayed a generic spell icon.
+
+- The original shared compact shell now lives in a dedicated BACKGROUND
+  strata frame with frame level 0. No native action frame is changed.
+  Missing diamond art leaves the native action groups uncovered.
+- Grade the original Iron Wyrm foundation, diamonds, unit and map art to
+  62% RGB brightness. Preserve the exact existing alpha openings.
+- Use the original transparent charcoal suite source
+  `artwork/source/forged-originals/complete-suite.png`, exported by
+  `artwork/source/build-complete-suite.sh`.
+
+| Texture (TGA, 32-bit) | Canvas | Purpose |
+| --- | --- | --- |
+| forged-suite-chat | 256×256 | nine-slice frame, dark text backing |
+| forged-suite-cooldown | 512×64 | compact charcoal cooldown row |
+| forged-suite-xp | 1024×64 | long ember-gem tracking bar exterior |
+| forged-suite-nameplate | 512×64 | thin health-bar outer art |
+| forged-suite-aura | 64×64 | aura and cooldown icon casing |
+| forged-suite-swing | 512×32 | thin matching swing timer casing |
+
+- New optional character Edit Mode layout **Wyrmwork Deck Steel**:
+  slightly inward unit frames, chat positioned above the bottom input
+  and narrower XP/reputation bars anchored under the crossbar.
+  Existing user layouts remain unchanged. The native XP fill, rested
+  colouring, dividers, show/hide rules and tooltips remain in control.
+- Cooldown list rows 236×30, dark amber progress, gold skill label and
+  white countdown. Resolve bag item spell IDs to correct item icons
+  outside combat; ambiguous item effects retain their spell icon.
+- Apply exterior art to accessible player buff/debuff and nameplate
+  aura/health frames outside combat. Forbidden target/other secure aura
+  frames retain native shapes and all native timers, colors and dispels.
+  New frames created during combat keep their native appearance until
+  the post-combat refresh. Do not write to native Lua fields.
+- Verified against Forever branch's Item/Container/NamePlate API
+  documentation, BuffFrame/NamePlateAuras source and StatusTrackingBar
+  templates and Edit Mode settings. No live frame layering/positioning
+  is verified yet. User tests normal and RT/LT modifier, chat input/tabs,
+  resting XP, combat potion icon, nameplates/buffs, and secondary tracking.
+
+For the static native tracking and swing-timer decorative borders, the
+existing RGB is saved and graded to charcoal only on non-forbidden,
+unprotected parents with loaded replacement trim; the original colour is
+restored on theme changes. No native progress or timing value is read.

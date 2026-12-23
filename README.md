@@ -54,11 +54,11 @@ and Ranged swing timers below the player frame, make them narrower/shorter and s
 to them or remove native actions. Use **Show sample cooldowns** under Testing to check the side list
 before testing a real long cooldown.
 
-### Wyrmwork Deck Forge layout
+### Wyrmwork Deck Steel layout
 
-In game, out of combat, open **Options → AddOns → Wyrmwork → Create Wyrmwork Deck Forge layout**.
+In game, out of combat, open **Options → AddOns → Wyrmwork → Create Wyrmwork Deck Steel layout**.
 Start from an existing gamepad layout at the Deck's full UI scale. The installer requests a new
-character-specific native Edit Mode layout named **Wyrmwork Deck Forge**; it never replaces the previous Wyrmwork Deck or another
+character-specific native Edit Mode layout named **Wyrmwork Deck Steel**; it never replaces the previous Wyrmwork Deck or another
 layout. It uses compact controls, inset and raised unit frames, smaller combat swing timers below
 the player, a slightly inset minimap, lower-left chat,
 compact party and raid frames above the cooldown list. If the named cooldown list is on, the
