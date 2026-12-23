@@ -450,3 +450,25 @@ For the static native tracking and swing-timer decorative borders, the
 existing RGB is saved and graded to charcoal only on non-forbidden,
 unprotected parents with loaded replacement trim; the original colour is
 restored on theme changes. No native progress or timing value is read.
+
+## Deck Fit — replaces the fixed compact diamonds and stretched tracking trim
+
+Forever ActionBarStyles.lua sets the standard bar to 208×68 or 266×86.
+PageUnit.lua shows the active standard bar in compact mode. Attach separate
+low-strata steel wells to each bar, inset 3 units at centre and extending
+15/9 units on the outside for the asymmetric D-pad and face buttons.
+No combat reanchoring. Special overrides keep native presentation.
+
+Run artwork/source/build-fit.sh after building the Iron Wyrm assets. It
+adds a tapered return below the wyverns and fits the tracking rail into
+three slices with fixed 24-unit end caps. The central 16-unit aperture
+protects the 14-unit native progress fill. Native decorative XP and swing
+edges are suppressed when replacement art is available. Unit and map
+decorations are attenuated to keep underlying native cues. Skip forbidden
+regions and protected parents. Restore original vertex colour on theme change.
+
+Use one chat surround from the text area through the native input. Leave
+tabs, text, controls and scrolling to Forever. Deck Fit is a separate
+optional character layout with 18/49 tracking offsets and a raised bar.
+Deck Steel and other saved profiles remain available. Verify at 1280×800
+in combat, normal and modified, with rested XP and secondary progress.

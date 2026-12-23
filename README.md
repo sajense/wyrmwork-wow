@@ -44,7 +44,7 @@ Original sculpted steel dragons and the shallow ember-inlaid cradle replace the 
 ### Blackforge refinement
 
 The default Iron Wyrm uses a connected original dragonsteel foundation, a persistent pair of dark
-controller diamonds in compact gamepad mode, sculpted unit collars and a heavier dark minimap ring,
+fitted controller surrounds in compact gamepad mode, sculpted unit collars and a heavier dark minimap ring,
 a thicker fixed minimap rim, tidier native chat tabs and input trim, and a matching tracking-bar
 edge. No extra appearance sliders or automatic login diagnostics.
 
@@ -54,11 +54,11 @@ and Ranged swing timers below the player frame, make them narrower/shorter and s
 to them or remove native actions. Use **Show sample cooldowns** under Testing to check the side list
 before testing a real long cooldown.
 
-### Wyrmwork Deck Steel layout
+### Wyrmwork Deck Fit layout
 
-In game, out of combat, open **Options → AddOns → Wyrmwork → Create Wyrmwork Deck Steel layout**.
+In game, out of combat, open **Options → AddOns → Wyrmwork → Create Wyrmwork Deck Fit layout**.
 Start from an existing gamepad layout at the Deck's full UI scale. The installer requests a new
-character-specific native Edit Mode layout named **Wyrmwork Deck Steel**; it never replaces the previous Wyrmwork Deck or another
+character-specific native Edit Mode layout named **Wyrmwork Deck Fit**; it never replaces the previous Wyrmwork Deck or another
 layout. It uses compact controls, inset and raised unit frames, smaller combat swing timers below
 the player, a slightly inset minimap, lower-left chat,
 compact party and raid frames above the cooldown list. If the named cooldown list is on, the
