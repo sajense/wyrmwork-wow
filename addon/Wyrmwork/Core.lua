@@ -7,17 +7,23 @@ local ADDON_NAME, WA = ...
 WA.DEFAULTS = {
     gryphons = true,
     wyverns = false,
-    gryphonSize = 100,
+    gryphonSize = 90,
     gryphonGap = 0,
     gryphonHeight = 0,
     stone = true,
     metal = true,
     bronze = false,
-    plateWidth = 430,
-    plateHeight = 220,
+    -- Fits the compact crossbar: from the icon row down to the swing timers.
+    plateWidth = 350,
+    plateHeight = 160,
+    plateOffset = -28,
     portrait = true,
     winged = false,
 }
+
+-- Sizes whose defaults changed since 0.1.0, which saved every default.
+local LAYOUT = 2
+local RESIZED = { "gryphonSize", "plateWidth", "plateHeight" }
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
@@ -25,6 +31,10 @@ events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" and name == ADDON_NAME then
         WyrmworkDB = WyrmworkDB or {}
+        if WyrmworkDB.layout ~= LAYOUT then
+            for _, key in ipairs(RESIZED) do WyrmworkDB[key] = nil end
+            WyrmworkDB.layout = LAYOUT
+        end
         for key, value in pairs(WA.DEFAULTS) do
             if WyrmworkDB[key] == nil then WyrmworkDB[key] = value end
         end

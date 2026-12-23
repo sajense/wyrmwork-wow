@@ -9,17 +9,18 @@ local ART = {
     gryphonRight = "ui-hud-actionbar-gryphon-right",
     wyvernLeft = "ui-hud-actionbar-wyvern-left",
     wyvernRight = "ui-hud-actionbar-wyvern-right",
-    stone = "UI-Character-Info-Stat-StoneBG3",
     metal = "UI-HUD-ActionBar-Frame",
     bronze = "heavybronze-frame-basic",
     ring = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold",
     ringWinged = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold-Winged",
 }
 
+-- The tiling rock from Forever's character window (Camelot/PaperDollFrame.xml).
+local STONE = "Interface\\FrameGeneral\\UI-Background-Rock"
+
 local CHECK = {
     { "gryphons", "gryphonLeft", "gryphonRight" },
     { "wyverns", "wyvernLeft", "wyvernRight" },
-    { "stone", "stone" },
     { "metal frame", "metal" },
     { "bronze frame", "bronze" },
     { "portrait dragon", "ring" },
@@ -46,8 +47,15 @@ function WA:Report()
         end
         table.insert(ok and found or missing, piece[1])
     end
+    if self.plate then
+        table.insert(self.plate.hasStone and found or missing, "stone")
+    end
     print("|cffc79c6eWyrmwork|r found: " .. (#found > 0 and table.concat(found, ", ") or "none"))
     print("|cffc79c6eWyrmwork|r missing: " .. (#missing > 0 and table.concat(missing, ", ") or "none"))
+    local version, build = GetBuildInfo()
+    local width, height = GetPhysicalScreenSize()
+    print(("|cffc79c6eWyrmwork|r game %s (%s), screen %dx%d, UI scale %.2f"):format(
+        version, build, width, height, UIParent:GetEffectiveScale()))
     if not self.plate then
         print("|cffc79c6eWyrmwork|r gamepad crossbar not found, so the bar art can't show.")
     end
@@ -62,14 +70,18 @@ function WA:Create()
     if bar then
         local plate = CreateFrame("Frame", nil, bar)
         plate:SetFrameStrata("LOW")
-        plate:SetPoint("CENTER", bar.PageUnit or bar, "CENTER", 0, 0)
-        plate.stone = plate:CreateTexture(nil, "BACKGROUND")
-        plate.metal = plate:CreateTexture(nil, "BORDER")
+        self.anchor = bar.PageUnit or bar
+        -- The metal art may have a dark middle, so the stone goes on top of it.
+        plate.metal = plate:CreateTexture(nil, "BACKGROUND")
         plate.metal:SetAllPoints()
-        plate.bronze = plate:CreateTexture(nil, "BORDER")
+        plate.bronze = plate:CreateTexture(nil, "ARTWORK")
         plate.bronze:SetAllPoints()
+        plate.stone = plate:CreateTexture(nil, "BORDER")
         plate.stone:SetPoint("TOPLEFT", 6, -6)
         plate.stone:SetPoint("BOTTOMRIGHT", -6, 6)
+        plate.hasStone = plate.stone:SetTexture(STONE, "REPEAT", "REPEAT")
+        plate.stone:SetHorizTile(true)
+        plate.stone:SetVertTile(true)
         plate.left = plate:CreateTexture(nil, "OVERLAY")
         plate.right = plate:CreateTexture(nil, "OVERLAY")
         self.plate = plate
@@ -85,9 +97,11 @@ function WA:Create()
     end
 end
 
-local function applyPlate(plate, db)
+local function applyPlate(plate, anchor, db)
     plate:SetSize(db.plateWidth, db.plateHeight)
-    setArt(plate.stone, "stone", db.stone)
+    plate:ClearAllPoints()
+    plate:SetPoint("CENTER", anchor, "CENTER", 0, db.plateOffset)
+    plate.stone:SetShown(db.stone)
     setArt(plate.bronze, "bronze", db.bronze)
     setArt(plate.metal, "metal", db.metal and not plate.bronze:IsShown())
 
@@ -126,6 +140,6 @@ local function applyRing(ring, portrait, db)
 end
 
 function WA:Apply()
-    if self.plate then applyPlate(self.plate, self.db) end
+    if self.plate then applyPlate(self.plate, self.anchor, self.db) end
     if self.ring then applyRing(self.ring, self.portrait, self.db) end
 end

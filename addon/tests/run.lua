@@ -5,7 +5,7 @@ local realPrint = print
 local ADDON = "Wyrmwork"
 local BUTTON_KINDS = { boolean = true, number = true }
 
-local function load(missing, withBar)
+local function load(missing, withBar, saved)
     local log, handler, settings, checkButton = {}, nil, {}, nil
     local function widget()
         local methods = {
@@ -15,6 +15,9 @@ local function load(missing, withBar)
             Show = function(w) w.shown = true end,
             Hide = function(w) w.shown = false end,
             SetAtlas = function(w, a) assert(not missing[a], a) w.atlas = a end,
+            SetTexture = function(_, file) return not missing[file] end,
+            SetSize = function(w, width, height) w.width, w.height = width, height end,
+            GetEffectiveScale = function() return 1 end,
             SetTexCoord = function(w, l, r) w.mirrored = l > r end,
             SetScript = function(_, _, fn) handler = fn end,
         }
@@ -23,13 +26,16 @@ local function load(missing, withBar)
             return methods[key] or (key:match("^[SCR]%a+$") and function() end) or nil
         end })
     end
-    _G["WyrmworkDB"] = nil
+    _G["WyrmworkDB"] = saved
     _G.print = function(line) table.insert(log, line) end
     _G.CreateFrame = widget
     _G.GamepadMainActionBarFrame = withBar and widget() or nil
     local container = widget()
     container.PlayerPortrait = widget()
     _G.PlayerFrame = { PlayerFrameContainer = container }
+    _G.UIParent = widget()
+    _G.GetBuildInfo = function() return "1.60.1", "71619" end
+    _G.GetPhysicalScreenSize = function() return 1280, 800 end
     _G.C_Texture = { GetAtlasInfo = function(atlas)
         if missing[atlas] then return nil end
         return { leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 }
@@ -88,10 +94,25 @@ function tests.missing_art_is_reported_and_skipped()
     assert(ns.plate.metal.shown and not ns.plate.bronze.shown)
 end
 
+function tests.missing_stone_is_reported()
+    local ns, _, log = load({ ["Interface\\FrameGeneral\\UI-Background-Rock"] = true }, true)
+    assert(not ns.plate.hasStone and log[2]:find("stone"))
+end
+
+function tests.old_sizes_reset_once()
+    local saved = { plateWidth = 430, plateHeight = 220, gryphonSize = 100, winged = true }
+    local ns = load({}, true, saved)
+    assert(ns.plate.width == 350 and ns.plate.height == 160 and saved.gryphonSize == 90)
+    assert(saved.winged)
+    saved.plateWidth = 400
+    ns = load({}, true, saved)
+    assert(ns.plate.width == 400)
+end
+
 function tests.works_without_the_crossbar()
     local ns, set, log = load({}, false)
     set.gryphonSize(120)
-    assert(not ns.plate and log[3]:find("crossbar not found"))
+    assert(not ns.plate and log[4]:find("crossbar not found"))
 end
 
 local failed = 0

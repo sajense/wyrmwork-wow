@@ -10,9 +10,12 @@ files["addon/Wyrmwork"] = {
         "C_Texture",
         "CreateFrame",
         "CreateSettingsButtonInitializer",
+        "GetBuildInfo",
+        "GetPhysicalScreenSize",
         "MinimalSliderWithSteppersMixin",
         "Settings",
         "SettingsPanel",
+        "UIParent",
     },
 }
 
