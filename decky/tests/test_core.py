@@ -179,6 +179,7 @@ def test_update_preserves_texture_bytes_and_saved_variables(tmp_path):
         "crossbar-ledge-steel", "crossbar-ledge-accent",
         "dragon-left-steel", "dragon-left-accent",
         "dragon-right-steel", "dragon-right-accent",
+        "crossbar-housing-steel", "crossbar-housing-accent",
         "unit-trim-steel", "unit-trim-accent",
         "minimap-trim-steel", "minimap-trim-accent",
         "cooldown-trim-steel", "cooldown-trim-accent",

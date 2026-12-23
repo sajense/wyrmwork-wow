@@ -20,13 +20,14 @@ dark metal and faint glowing embers. It must stay easy to read on a Steam Deck.
 
 **Approved direction (23 December 2026): Iron Wyrm.** Weathered dark forged steel with a little ember copper.
 
-1. **Crossbar:** a low steel ledge under the buttons, paired dragon end caps on it, and a soft dark fade behind the
-   buttons. No large opaque box.
-2. **Player and target frames:** matching rims that keep Blizzard's frames readable.
-3. **Minimap:** a thin matching rim with a small crest.
+1. **Crossbar:** a tapered charcoal-steel housing behind the buttons, copper-inlaid forged edges, a low
+   steel foundation under the paired dragon end caps, and a soft shadow. No opaque square box.
+2. **Player and target frames:** sculpted portrait collars and bar rims that keep Blizzard's frames readable.
+3. **Minimap:** a darker segmented forged rim with copper details, clear of the map interior.
 4. **Themes:** Iron Wyrm (default), Frostforged, Obsidian and Ashen Steel, plus Blizzard's own art. Same shapes,
    recoloured. A theme never changes positions, sizes, icons, focus or health and resource colours.
-5. **Modules:** each part can be turned on or off separately.
+5. **Modules:** the designed layout is used by default. Previous per-piece preferences are retained;
+   the in-game settings expose theme and cooldown tracking, plus a small testing section.
 
 Source-confirmed container geometry is documented below. Native atlas dimensions in the actual client still need testing.
 
@@ -47,12 +48,13 @@ art. Either could have caused the black box, and the exact cause is not confirme
 
 ### Original art
 
-Made by ChatGPT (Artwork) and handed over in issue #2. Files are in `addon/Wyrmwork/Textures/`. None has been seen
-in game yet.
+Made by ChatGPT (Artwork) and handed over in issue #2. Files are in `addon/Wyrmwork/Textures/`. The 0.5.0 dragons, ledge, unit trims and minimap trim were seen in Steven's screenshot.
+The revised 0.6.0 artwork below still requires in-game visual review.
 
 | File | Canvas | Used area | Drawn as |
 | --- | --- | --- | --- |
 | `crossbar-fade-mask` | 256 x 128 | All | Tinted black, 50% by default |
+| `crossbar-housing-steel`, `-accent` | 512 x 512 | 350 x 320 each half | Mirrored, 2x, behind crossbar |
 | `crossbar-ledge-steel`, `-accent` | 512 x 64 | 512 x 38 | Fixed 48 px ends, stretched middle |
 | `dragon-left-steel`, `-accent` | 512 x 256 | 308 x 190 | Two layers, same place |
 | `dragon-right-steel`, `-accent` | 512 x 256 | 308 x 190 | Two layers, same place |
@@ -62,7 +64,7 @@ in game yet.
 
 | Theme | Steel (RGB) | Accent (RGB) |
 | --- | --- | --- |
-| Iron Wyrm (default) | 219, 219, 219 | 238, 160, 79 |
+| Iron Wyrm (default) | 204, 192, 175 | 224, 145, 72 |
 | Frostforged | 224, 238, 255 | 110, 199, 255 |
 | Obsidian | 166, 166, 183 | 177, 126, 235 |
 | Ashen Steel | 246, 246, 246 | None |
@@ -78,6 +80,7 @@ Steven uses the crossbar's **Compact** layout, so mock-ups should too. The full-
 | Area | Position | Source |
 | --- | --- | --- |
 | Crossbar art area | 350 x 160, centred at (0, -28), adjustable | Add-on default |
+| Housing | 350 x 160, follows plate size/offset; two mirrored halves | Add-on default |
 | Fade | 1.2 times the crossbar art area, opacity 0 to 100% | Add-on default |
 | Ledge | y -101 to -120, reaches 6 units past the dragons on each side | Add-on default |
 | Wyrmwork dragons | 154 x 95 at 100% size, default 90%, standing on the ledge | Add-on default |
@@ -89,7 +92,7 @@ Steven uses the crossbar's **Compact** layout, so mock-ups should too. The full-
 | Swing timer bars (Blizzard) | Start at about y -121, then the XP bar | Screenshot |
 
 - **Parent:** the art is a child of the crossbar, so it moves, hides and scales with it.
-- **Layers, back to front:** fade, metal border, stone, bronze border, ledge, dragons. All sit in LOW strata, below the buttons.
+- **Layers, back to front:** fade, legacy metal, custom housing or legacy stone, bronze border, ledge, dragons. All sit in LOW strata, below the buttons.
 - **Portrait dragon:** anchored to `PlayerFrame.PlayerFrameContainer.PlayerPortrait`. It must not cover the level
   badge, name or bars.
 - **Interaction:** art is display only. It takes no clicks or focus and never changes Blizzard's protected buttons.
@@ -105,17 +108,18 @@ redesign of the native frames. Actual rendered atlas sizes still require the in-
 
 - Player/target containers: 232 x 100 units. Create two unnamed textures in BACKGROUND sublevels 3/4, after native
   frame art at sublevel 2 but before the player combat flash (OVERLAY) and target flash and boss ornaments (ARTWORK).
-  The transparent C-shaped rail wraps the **bar area only**, away from the portrait, badge and native content frames.
-  Player art spans x 88.5 to 217.5, y -21 to -80; mirror horizontally for target. Native unit content is unchanged.
-  The bar ornaments use narrow 4-unit rails above name/below power and outside the right/left bar edges. Their
+  The revised dark steel collar uses the native 60-unit player portrait at (54,49) and the mirrored target
+  portrait at (177,48), leaving the portrait interior and lower outer badge sector transparent. A wider C-shaped
+  rail wraps the bar area; native name, health, power, level and contextual content remain above it.
+  The rail and portrait collar are contained within the 232 x 100 frame, mirrored for target. Their
   actual visual fit with alternate resources, auras, combat flashes and rare/elite targets still requires QA.
 - Minimap: centre on Minimap (198 x 198), parent textures to MinimapBackdrop, OVERLAY sublevels 3/4, after compass.
-  Radius 99 to 107 maximum, no map-interior alpha. Restrained segmented steel ring without a protruding crest
+  Radius 99 to about 107.5 maximum, no map-interior alpha. Restrained segmented steel ring without a protruding crest
   to avoid the event button, coordinate label, day/night indicator and zoom controls. Hide the custom art when
   revolve/rotate mode is enabled or unavailable. The native child buttons remain above the rim. Verify markers at edges.
 - Each module refuses unfamiliar logical sizes and missing texture pairs. Own textures follow native Edit Mode
   parent transforms; no moving/showing/hiding/resizing the protected native frames. All such art changes wait
-  for combat to end. Four themes and independent on/off/opacity; Blizzard restores native appearance and saved options.
+  for combat to end. Four themes; saved independent on/off/opacity preferences remain supported. Blizzard restores its native art.
 - Cooldown list: 220 x 26 rows, 4-unit gap; 26-unit spell icon, 2-unit gap, 192-unit holder.
   The original 192 x 26 thin bevel replaces the native decorative border while the native bar texture,
   duration object, icon, white outlined spell name and timer stay readable. The timer column reserves 52 units.
@@ -200,3 +204,29 @@ fit and layering in the actual client before declaring artwork accepted.
 - [ ] Cooldown list sample and active battle cooldowns, all themes and hidden/disabled states
 - [ ] Winged portrait option in Blizzard theme
 - [ ] Close-up while a trigger is held, to check the larger buttons against the border
+
+## 9. Forge redesign — visual review of 0.5.0 and next build
+
+Steven's 0.5.0 Deck screenshot confirms the Iron Wyrm theme and enabled logical sizes: player 232 x 100,
+target 232 x 100, minimap 198 x 198. The dragons and ledge appeared too pale/blue and thin; the crossbar
+looked like floating icons rather than a unified interface. Steven wants a polished default with gameplay
+first and fewer settings. The private screenshot is not included in the repository.
+
+- Housing: original two-layer blackened hammer-finished metal, clipped sides, stepped bevels, copper inlays,
+  studs and translucent charcoal central face. Two mirrored 175 x 160 units at default width, 2x texture
+  density, 4px centre-edge padding for linear filtering. Own BACKGROUND shadow/BORDER housing, ARTWORK
+  ledge and OVERLAY dragons remain below native controls. Missing either housing layer leaves the old fade.
+- Foundation: matching dark bevel and recessed copper line, preserving the established 19-unit ledge
+  height, three-slice UV contract and swing timer clearance. Original dragon art retained, warmer default tint.
+- Portraits: stronger partial collar, with transparent portrait interior/badge area; heavier bar frame.
+  Fixed minimap: wider dark forged segments within native rim, no map pixel alpha or crest over controls.
+  Cooldowns: deeper matched bevel while preserving native icon, text, duration and bar colors.
+- Runtime source: `artwork/source/build-forge-housing.mjs`, `artwork/source/build-hud-trim.mjs`.
+  Preview art is a technical asset rendering, not a reconstruction of WoW or proof of client fit.
+- Player settings: theme, cooldown list on/off and list side; per-spell cooldown choices. Testing:
+  Check the art, Show sample cooldowns, Restore artwork layout. No geometric/token sliders. Existing
+  WyrmworkDB preferences remain intact; explicit restore resets artwork geometry/visibility without
+  changing theme, legacy Blizzard toggles, cooldown placement or spells.
+- Test in game: screenshot on bright and dark terrain, held triggers and all BoilerDeck grips,
+  cooldown sample and combat transitions, target rare/elite and player resource state, minimap edge
+  markers/rotation and D-pad settings. Approval depends on Steven's real Deck feedback.

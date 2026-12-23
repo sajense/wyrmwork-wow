@@ -38,43 +38,54 @@ function rail(x,y,points,half) {
   return {d,half};
 }
 function unit(x,y) {
-  // 232 x 100 native container. Leave the portrait/badge and name/bars empty.
+  // 232x100 container, portrait centre (54,49); target is mirrored.
+  // Leave the entire portrait interior and lower outer badge region clear.
+  const dx=x-54,dy=y-49,r=Math.hypot(dx,dy),angle=Math.atan2(dy,dx);
+  const badge=dy>12 && dx<10;
+  const collarD=Math.abs(r-34),collarHalf=4.0;
+  let collarAlpha=badge?0:edge(collarD-collarHalf)*edge(30.5-r);
+  let collarV=metal(collarD,collarHalf,x,y,dy<0?4:-23);
+  const scale=(angle+Math.PI)/(2*Math.PI)*12,phase=scale-Math.floor(scale);
+  if(phase<.12||phase>.88)collarV*=.45;
+  if(collarD<1.6)collarV=70+grain(x,y);
+  const collarGold=(phase>.28&&phase<.7)?edge(Math.abs(r-35)-.85)*collarAlpha*.86:0;
   const points=[[93,27],[102,23.5],[201,23.5],[215,28.5],[215,73.5],[207,77.5],[99,77.5],[91,74.5]];
-  const {d,half}=rail(x,y,points,2.1);
-  // Two small embossed end facets outside the bars; no ornamental portrait.
-  const inset=Math.min(dist(x,y,109,23.5,129,23.5),dist(x,y,172,77.5,194,77.5));
-  const accent=edge(inset-.75)*.85;
-  return [metal(d,half,x,y, y<44?13:-13),edge(d-half),accent*edge(d-half)];
+  const {d,half}=rail(x,y,points,3.8);
+  let v=metal(d,half,x,y, y<44?0:-15);
+  if(d<1.9)v=66+grain(x,y);
+  const inset=Math.min(dist(x,y,104,23.5,131,23.5),dist(x,y,174,77.5,202,77.5));
+  const accent=edge(inset-1.0)*.95;
+  const a=edge(d-half);
+  if(collarAlpha>a)return [collarV,collarAlpha,collarGold];
+  return [v,a,accent*a];
 }
 function ring(x,y) {
   const dx=x-128,dy=y-128,r=Math.hypot(dx,dy),a=Math.atan2(dy,dx);
-  // Map edge r=99; no texture on map pixels, nor beyond r=107.
-  // Shallow, dark forged ribs and discrete rivets, not direction markers.
-  const chain=(a+Math.PI)/(2*Math.PI)*24;
-  const phase=chain-Math.floor(chain);
-  const relief=.55*Math.sin(chain*2*Math.PI);
-  const d=Math.abs(r-(103+relief)),half=3.0;
-  let v=metal(d,half,x,y, -22*dy/Math.max(r,1));
-  if(phase<.08 || phase>.92)v*=.42;
-  if(Math.abs(r-105.7)<.43 && (phase>.16&&phase<.84))v=216;
-  const rivet= Math.hypot((phase-.5)*27,r-103);
-  if(rivet<.9)v=220;
-  const al=edge(d-half)*edge(99.25-r)*edge(r-106.9);
-  // Restrained copper/ember insets, every second segment; not a compass glyph.
-  const accent= Math.floor(chain)%2===0 ? edge(Math.abs(r-102.4)-.45)*edge(Math.abs(phase-.5)-.20)*.77 : 0;
+  // A darker, heavier band within the existing native rim. Keep r<99 clear.
+  const chain=(a+Math.PI)/(2*Math.PI)*16,phase=chain-Math.floor(chain);
+  const relief=.35*Math.sin(chain*2*Math.PI);
+  const d=Math.abs(r-(103.2+relief)),half=3.8;
+  let v=metal(d,half,x,y, -15*dy/Math.max(r,1));
+  if(d<2.1)v=67+grain(x,y);
+  if(phase<.09 || phase>.91)v*=.4;
+  if(Math.abs(r-106.2)<.5 && (phase>.16&&phase<.84))v=127;
+  const rivet= Math.hypot((phase-.5)*39,r-103.2);
+  if(rivet<1.1)v=179;
+  const al=edge(d-half)*edge(99.25-r)*edge(r-107.3);
+  const accent=edge(Math.abs(r-102.4)-.85)*edge(Math.abs(phase-.5)-.31)*.92;
   return [v,al,accent*al];
 }
 function cooldown(x,y) {
   // Holder: 192x26. Inner opening is clear, and label/time are untouched.
   const points=[[6,2.5],[187,2.5],[190,5.5],[190,20.5],[187,23.5],
                 [5,23.5],[2,20.5],[2,5.5],[6,2.5]];
-  const {d,half}=rail(x,y,points,1.55);
+  const {d,half}=rail(x,y,points,2.1);
   const a=edge(d-half);
   const accents=Math.min(dist(x,y,8,2.5,26,2.5),dist(x,y,168,23.5,184,23.5));
-  return [metal(d,half,x,y,y<13?7:-18),a,edge(accents-.65)*a*.9];
+  return [metal(d,half,x,y,y<13?-3:-24),a,edge(accents-.95)*a*.9];
 }
 const themes=[
-  ['iron-wyrm',[219,219,219],[238,160,79]],
+  ['iron-wyrm',[204,192,175],[224,145,72]],
   ['frostforged',[224,238,255],[110,199,255]],
   ['obsidian',[166,166,183],[177,126,235]],
   ['ashen-steel',[246,246,246],null],
