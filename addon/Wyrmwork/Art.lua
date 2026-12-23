@@ -39,8 +39,8 @@ WA.THEMES = {
 local DRAGON_U, DRAGON_V = 308 / 512, 190 / 256
 -- Less overlap than Blizzard's end caps, so the snout stays clear of the buttons.
 local DRAGON_OVERLAP = 22
--- The base line under the claws, which sinks into the ledge.
-local DRAGON_BASE = 1
+-- Both files have a small empty edge. This closes the gap between them.
+local DRAGON_BASE = 3
 
 -- The ledge file is 512x64 with 38 rows used, drawn at 2x. Its ends keep
 -- their shape and the middle stretches.
