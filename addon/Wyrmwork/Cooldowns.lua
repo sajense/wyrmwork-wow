@@ -41,6 +41,8 @@ local function createRow(list, index)
     row.swipe:SetAllPoints(row.icon)
     row.swipe:SetHideCountdownNumbers(true)
     row.swipe:SetDrawEdge(false)
+    -- Light, because the bar already shows the time and the icon must stay clear.
+    row.swipe:SetSwipeColor(0, 0, 0, 0.35)
     row.swipe:SetScript("OnCooldownDone", function() C:Finish(row.name) end)
 
     local holder = CreateFrame("Frame", nil, row)
@@ -57,6 +59,8 @@ local function createRow(list, index)
     row.bar:SetPoint("TOPLEFT", 5, -4)
     row.bar:SetPoint("BOTTOMRIGHT", -5, 4)
     row.bar:SetStatusBarTexture("ui-swingtimerbar-filling-mainhand")
+    -- Darker than the swing timers, so the white text stands out.
+    row.bar:SetStatusBarColor(0.55, 0.55, 0.6)
 
     row.time = row.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
     row.time:SetPoint("RIGHT", -5, 0)

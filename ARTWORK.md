@@ -18,19 +18,27 @@ dark metal and faint glowing embers. It must stay easy to read on a Steam Deck.
 - The approved logo changes only with Steven's approval. `docs/wyrmwork-logo.png` is 640 x 640. The 400 x 400
   export for CurseForge is a separate file and is not in this repository.
 
-**Direction under review:** a lower-profile forged-steel surround, a restrained dark stone backdrop and end caps
-that look joined to the frame. The gold portrait dragon is much brighter than the dark end caps, so the two need
-a closer match.
+**Approved direction (23 December 2026): Iron Wyrm.** Weathered dark forged steel with a little ember copper.
+
+1. **Crossbar:** a low steel ledge under the buttons, paired dragon end caps on it, and a soft dark fade behind the
+   buttons. No large opaque box.
+2. **Player and target frames:** matching rims that keep Blizzard's frames readable.
+3. **Minimap:** a thin matching rim with a small crest.
+4. **Themes:** Iron Wyrm (default), Frostforged, Obsidian and Ashen Steel, plus Blizzard's own art. Same shapes,
+   recoloured. A theme never changes positions, sizes, icons, focus or health and resource colours.
+5. **Modules:** each part can be turned on or off separately.
+
+Measurements for the frames and the minimap are in issue #2 and move here once their exact art sizes are known.
 
 ## 2. Built-in art
 
 | Piece | Source in the game | Default | Seen in game |
 | --- | --- | --- | --- |
 | Gryphon end caps | `ui-hud-actionbar-gryphon-left`, `-right` | On | Yes, in 0.1.0 |
-| Wyvern end caps | `ui-hud-actionbar-wyvern-left`, `-right` | Off | Not yet |
-| Stone | `Interface\FrameGeneral\UI-Background-Rock`, tiled | On | Not yet, new after 0.1.0 |
-| Metal border | `UI-HUD-ActionBar-Frame` | On | Yes, as a thin line |
-| Bronze border | `heavybronze-frame-basic` | Off | Not yet |
+| Wyvern end caps | `ui-hud-actionbar-wyvern-left`, `-right` | Off | Yes |
+| Stone | `Interface\FrameGeneral\UI-Background-Rock`, tiled | Off | Yes, looks flat and dark |
+| Metal border | `UI-HUD-ActionBar-Frame` | Off | Yes, as a thin line |
+| Bronze border | `heavybronze-frame-basic` | Off | Yes, thicker with corner pieces |
 | Portrait dragon | `UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold`, mirrored | On | Yes, in 0.1.0 |
 | Winged portrait dragon | `UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold-Winged`, mirrored | Off | Not yet |
 
@@ -39,14 +47,16 @@ art. Either could have caused the black box, and the exact cause is not confirme
 
 ## 3. Geometry
 
-Sizes are UI units, not pixels. On Steven's Deck one unit is about one screen pixel (**unverified**, estimated
-from a photo). Positions are measured from the centre of `GamepadMainActionBarFrame.PageUnit`, with y pointing up.
+Sizes are UI units, not pixels. Steven's Deck runs 1280 x 800 at UI scale 1.00 (game 1.60.1, build 71619). WoW's
+screen is 768 units high at scale 1, so one unit is about 1.04 pixels. Positions are measured from the centre of `GamepadMainActionBarFrame.PageUnit`, with y pointing up.
 
 Steven uses the crossbar's **Compact** layout, so mock-ups should too. The full-size layout is not designed yet.
 
 | Area | Position | Source |
 | --- | --- | --- |
-| Stone and border | 350 x 160, centred at (0, -28), adjustable | Add-on default |
+| Crossbar art area | 350 x 160, centred at (0, -28), adjustable | Add-on default |
+| Fade | 1.2 times the crossbar art area, opacity 0 to 100% | Add-on default |
+| Ledge (planned) | About y -102 to -120, 16 to 18 units high | Free space |
 | End caps | 154 x 95 at 100% size, default 90%, bottom-aligned with the border and overlapping its edge | Add-on default |
 | Buttons at rest | x -108 to +100, y -92 to -24 | Blizzard's source |
 | Buttons while a trigger is held | x -140 to +130, y -101 to -15 | Blizzard's source |
@@ -55,7 +65,7 @@ Steven uses the crossbar's **Compact** layout, so mock-ups should too. The full-
 | Swing timer bars (Blizzard) | Start at about y -121, then the XP bar | Screenshot |
 
 - **Parent:** the art is a child of the crossbar, so it moves, hides and scales with it.
-- **Layers, back to front:** metal border, stone, bronze border, end caps. All sit in LOW strata, below the buttons.
+- **Layers, back to front:** fade, metal border, stone, bronze border, end caps. All sit in LOW strata, below the buttons.
 - **Portrait dragon:** anchored to `PlayerFrame.PlayerFrameContainer.PlayerPortrait`. It must not cover the level
   badge, name or bars.
 - **Interaction:** art is display only. It takes no clicks or focus and never changes Blizzard's protected buttons.
@@ -67,6 +77,7 @@ Steven uses the crossbar's **Compact** layout, so mock-ups should too. The full-
 | Topic | Requirement |
 | --- | --- |
 | Format | 32-bit TGA with alpha, uncompressed or RLE. **Unverified on Forever** until a small test texture loads. |
+| Theme layers | A light grey steel file and a separate white accent file, so each theme can tint them. |
 | Canvas | Width and height each a power of two. Stay at or below 512, since no maximum is confirmed. |
 | Resolution | Draw at 2x the displayed size. |
 | Used area | Art starts at the top-left of the canvas. State the used width and height in pixels. |
@@ -113,11 +124,14 @@ Post these in issue #2:
 
 Both read the newest comments in issue #2 before starting work, and Claude checks them again before handing over
 anything to merge or release. Several collaborators post from Steven's account, so a comment there is not Steven's
-approval.
+approval for merges or releases.
+
+Steven lets the two build unattended: when either one reports there that Steven approved a design or feature, the
+other can rely on it. This covers only comments from Steven's account. Merging and publishing stay with Steven.
 
 ## 8. Still needed from the game
 
-- [ ] Screenshot of the new stone and size
-- [ ] **Check the art** output, which now includes game version, screen size and UI scale
-- [ ] Wyvern, bronze and winged portrait options
+- [ ] **Test custom art** and the new fade
+- [ ] **Check the art** output, which includes screen size, UI scale and the sizes of Blizzard's frame art
+- [ ] Winged portrait option
 - [ ] Close-up while a trigger is held, to check the larger buttons against the border

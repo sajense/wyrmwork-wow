@@ -56,7 +56,7 @@ local function load(missing, withBar, saved)
     _G.GetPhysicalScreenSize = function() return 1280, 800 end
     _G.C_Texture = { GetAtlasInfo = function(atlas)
         if missing[atlas] then return nil end
-        return { leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 }
+        return { width = 10, height = 5, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 }
     end }
     -- In combat the numbers are secret: a table can't be compared to a number.
     local secret = {}
@@ -115,7 +115,8 @@ local tests = {}
 
 function tests.shows_art_by_default()
     local ns, _, log = load({}, true)
-    assert(ns.plate.left.shown and ns.plate.right.shown and ns.plate.stone.shown and ns.plate.metal.shown)
+    assert(ns.plate.left.shown and ns.plate.right.shown and ns.plate.fade.shown)
+    assert(not ns.plate.stone.shown and not ns.plate.metal.shown)
     assert(not ns.plate.bronze.shown)
     assert(ns.ring.shown and ns.ring.mirrored)
     assert(log[2]:find("missing: none"))
@@ -135,6 +136,7 @@ end
 function tests.missing_art_is_reported_and_skipped()
     local ns, set, log = load({ ["heavybronze-frame-basic"] = true, ["ui-hud-actionbar-wyvern-left"] = true }, true)
     assert(log[2]:find("wyverns") and log[2]:find("bronze"))
+    set.metal(true)
     set.bronze(true)
     assert(ns.plate.metal.shown and not ns.plate.bronze.shown)
 end
@@ -154,10 +156,25 @@ function tests.old_sizes_reset_once()
     assert(ns.plate.width == 400)
 end
 
+function tests.black_box_turns_off_once_and_sizes_stay()
+    local saved = { layout = 2, plateWidth = 400, stone = true, metal = true, bronze = true }
+    local ns, set = load({}, true, saved)
+    assert(ns.plate.width == 400 and not saved.stone and not saved.metal and not saved.bronze)
+    set.stone(true)
+    ns = load({}, true, saved)
+    assert(ns.plate.stone.shown)
+end
+
+function tests.fade_can_be_turned_off()
+    local ns, set = load({}, true)
+    set.fade(0)
+    assert(not ns.plate.fade.shown)
+end
+
 function tests.works_without_the_crossbar()
     local ns, set, log = load({}, false)
     set.gryphonSize(120)
-    assert(not ns.plate and log[4]:find("crossbar not found"))
+    assert(not ns.plate and log[5]:find("crossbar not found"))
 end
 
 local function cast(game, id, cooldown)
@@ -203,7 +220,7 @@ function tests.custom_art_test_hides_after_the_last_press()
     game.timers[1]()
     assert(ns.test.shown)
     game.timers[2]()
-    assert(not ns.test.shown and #log == 3)
+    assert(not ns.test.shown and #log == 4)
 end
 
 function tests.stances_are_not_listed()
