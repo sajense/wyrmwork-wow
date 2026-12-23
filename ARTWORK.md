@@ -47,8 +47,8 @@ art. Either could have caused the black box, and the exact cause is not confirme
 
 ## 3. Geometry
 
-Sizes are UI units, not pixels. On Steven's Deck one unit is about one screen pixel (**unverified**, estimated
-from a photo). Positions are measured from the centre of `GamepadMainActionBarFrame.PageUnit`, with y pointing up.
+Sizes are UI units, not pixels. Steven's Deck runs 1280 x 800 at UI scale 1.00 (game 1.60.1, build 71619). WoW's
+screen is 768 units high at scale 1, so one unit is about 1.04 pixels. Positions are measured from the centre of `GamepadMainActionBarFrame.PageUnit`, with y pointing up.
 
 Steven uses the crossbar's **Compact** layout, so mock-ups should too. The full-size layout is not designed yet.
 
