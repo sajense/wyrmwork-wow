@@ -196,6 +196,16 @@ function tests.finished_cooldowns_leave_the_list()
     assert(not C.rows[1].shown)
 end
 
+function tests.custom_art_test_hides_after_the_last_press()
+    local ns, _, log, _, game = load({}, true)
+    ns:TestCustomArt()
+    ns:TestCustomArt()
+    game.timers[1]()
+    assert(ns.test.shown)
+    game.timers[2]()
+    assert(not ns.test.shown and #log == 3)
+end
+
 function tests.stances_are_not_listed()
     local ns, _, _, _, game = load({}, true)
     cast(game, FORM_SPELL, "real")

@@ -67,6 +67,8 @@ function WA:BuildOptions()
     local layout = SettingsPanel:GetLayout(category)
     layout:AddInitializer(CreateSettingsButtonInitializer("", "Check the art",
         function() WA:Report() end, "Lists in chat which art the game has.", true))
+    layout:AddInitializer(CreateSettingsButtonInitializer("", "Test custom art", function() WA:TestCustomArt() end,
+        "Shows a small dark dragon at the top of the screen for 15 seconds.", true))
 
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Cooldown list"))
     checkbox("cooldowns", "Show the cooldown list", "Lists your running cooldowns with name and time left.")

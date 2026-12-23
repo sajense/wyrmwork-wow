@@ -18,6 +18,10 @@ local ART = {
 -- The tiling rock from Forever's character window (Camelot/PaperDollFrame.xml).
 local STONE = "Interface\\FrameGeneral\\UI-Background-Rock"
 
+-- Original test art, 128x64. Shows whether Forever loads our own texture files.
+local TEST_ART = "Interface\\AddOns\\Wyrmwork\\Textures\\dragon-test.tga"
+local TEST_SECONDS = 15
+
 local CHECK = {
     { "gryphons", "gryphonLeft", "gryphonRight" },
     { "wyverns", "wyvernLeft", "wyvernRight" },
@@ -62,6 +66,27 @@ function WA:Report()
     if not self.ring then
         print("|cffc79c6eWyrmwork|r player portrait not found, so its dragon can't show.")
     end
+end
+
+-- Above the menu, at double size, so edges are easy to judge.
+function WA:TestCustomArt()
+    if not self.test then
+        local test = CreateFrame("Frame", nil, UIParent)
+        test:SetFrameStrata("TOOLTIP")
+        test:SetSize(256, 128)
+        test:SetPoint("TOP", UIParent, "TOP", 0, -60)
+        test.art = test:CreateTexture(nil, "ARTWORK")
+        test.art:SetAllPoints()
+        self.test = test
+    end
+    local loaded = self.test.art:SetTexture(TEST_ART)
+    print("|cffc79c6eWyrmwork|r test dragon: " .. (loaded and "file accepted" or "file not accepted"))
+    self.test:Show()
+    self.testRun = (self.testRun or 0) + 1
+    local run = self.testRun
+    C_Timer.After(TEST_SECONDS, function()
+        if run == self.testRun then self.test:Hide() end
+    end)
 end
 
 function WA:Create()
