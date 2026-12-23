@@ -15,9 +15,9 @@ local function newDuration()
     end })
 end
 
-local function load(missing, withBar, saved, startInCombat)
+local function load(missing, withBar, saved, startInCombat, noHUD)
     local log, handler, settings, checkButton = {}, nil, {}, nil
-    local game = { cooldowns = {}, combat = startInCombat or false, timers = {} }
+    local game = { cooldowns = {}, combat = startInCombat or false, timers = {}, rotate = false }
     local function widget()
         local methods = {
             GetFrameLevel = function() return 1 end,
@@ -37,8 +37,12 @@ local function load(missing, withBar, saved, startInCombat)
                 w.colour = { r, g, b }
             end,
             SetSize = function(w, width, height) w.width, w.height = width, height end,
+            GetWidth = function(w) return w.width end,
+            GetHeight = function(w) return w.height end,
+            SetAlpha = function(w, alpha) w.alpha = alpha end,
+            SetStatusBarColor = function(w, r, g, b) w.barColour = { r, g, b } end,
             GetEffectiveScale = function() return 1 end,
-            SetTexCoord = function(w, l, r) w.mirrored = l > r end,
+            SetTexCoord = function(w, l, r) w.mirrored = l > r w.uv = {l, r} end,
             SetScript = function(w, script, fn)
                 if script == "OnEvent" then
                     handler, game.fire = handler or fn, fn
@@ -62,7 +66,24 @@ local function load(missing, withBar, saved, startInCombat)
     _G.GamepadMainActionBarFrame = withBar and widget() or nil
     local container = widget()
     container.PlayerPortrait = widget()
-    _G.PlayerFrame = { PlayerFrameContainer = container }
+    container:SetSize(232, 100)
+    _G.PlayerFrame = not noHUD and { PlayerFrameContainer = container } or nil
+    local target = widget()
+    target:SetSize(232, 100)
+    _G.TargetFrame = not noHUD and { TargetFrameContainer = target } or nil
+    _G.Minimap = not noHUD and widget() or nil
+    if _G.Minimap then _G.Minimap:SetSize(198, 198) end
+    _G.MinimapBackdrop = not noHUD and widget() or nil
+    _G.CVarCallbackRegistry = {
+        RegisterCallback = function(_, cvar, callback)
+            assert(cvar == "rotateMinimap")
+            game.rotateCallback = callback
+        end,
+        GetCVarValueBool = function(_, cvar)
+            assert(cvar == "rotateMinimap")
+            return game.rotate
+        end,
+    }
     _G.UIParent = widget()
     _G.GetBuildInfo = function() return "1.60.1", "71619" end
     _G.GetPhysicalScreenSize = function() return 1280, 800 end
@@ -72,6 +93,7 @@ local function load(missing, withBar, saved, startInCombat)
     end }
     -- In combat the numbers are secret: a table can't be compared to a number.
     local secret = {}
+    game.secret = secret
     _G.issecretvalue = function(value) return value == secret end
     _G.C_Spell = {
         GetSpellCooldown = function(id)
@@ -114,7 +136,7 @@ local function load(missing, withBar, saved, startInCombat)
         RegisterAddOnCategory = function() end,
     }
     local ns = {}
-    for _, file in ipairs({ "Core", "Art", "Cooldowns", "Options" }) do
+    for _, file in ipairs({ "Core", "Art", "HUD", "Cooldowns", "Options" }) do
         assert(loadfile("addon/Wyrmwork/" .. file .. ".lua"))(ADDON, ns)
     end
     handler(nil, "ADDON_LOADED", ADDON)
@@ -134,6 +156,7 @@ function tests.shows_art_by_default()
     assert(not ns.plate.stone.shown and not ns.plate.metal.shown)
     assert(not ns.plate.bronze.shown)
     assert(not ns.ring.shown)
+    assert(ns.hud.playerPiece.steel.shown and ns.hud.targetPiece.steel.shown and ns.hud.mapPiece.steel.shown)
     assert(log[2]:find("missing: none"))
 end
 
@@ -245,6 +268,72 @@ function tests.art_creation_waits_if_login_is_in_combat()
     assert(ns.db.theme == 2)
 end
 
+function tests.hud_modules_follow_theme_and_opacity()
+    local ns, set = load({}, true)
+    local player, target, map = ns.hud.playerPiece, ns.hud.targetPiece, ns.hud.mapPiece
+    assert(not player.steel.mirrored and target.steel.mirrored)
+    assert(player.steel.width == 232 and map.steel.width == 256)
+    assert(player.steel.point[2] == ns.hud.player and map.steel.point[2] == ns.hud.map)
+    assert(ns.hud.player.width == 232 and ns.hud.map.width == 198)
+    set.unitTrimOpacity(55)
+    assert(player.steel.alpha == .55 and target.accent.alpha == .55)
+    set.playerTrim(false)
+    assert(not player.steel.shown and target.steel.shown)
+    set.minimapTrimOpacity(0)
+    assert(not map.steel.shown)
+    set.minimapTrimOpacity(75)
+    set.theme(4)
+    assert(target.steel.shown and not target.accent.shown and map.steel.shown and not map.accent.shown)
+    set.theme(5)
+    assert(not target.steel.shown and not map.steel.shown)
+    set.theme(2)
+    assert(not player.steel.shown and target.accent.shown and map.accent.shown)
+end
+
+function tests.rotating_minimap_and_unknown_geometry_fail_closed()
+    local ns, set, _, _, game = load({}, true)
+    local hud = ns.hud
+    game.rotate = true
+    game.rotateCallback()
+    assert(not hud.mapPiece.steel.shown and hud.targetPiece.steel.shown)
+    game.rotate = false
+    game.rotateCallback()
+    assert(hud.mapPiece.steel.shown)
+    hud.map.width = 200
+    ns:Apply()
+    assert(not hud.mapPiece.steel.shown)
+    hud.map.width = 198
+    hud.target.height = game.secret
+    set.theme(3)
+    assert(hud.mapPiece.steel.shown and not hud.targetPiece.steel.shown)
+    hud.target.height = 100
+    ns:Apply()
+    assert(hud.targetPiece.steel.shown)
+end
+
+function tests.hud_changes_wait_for_combat_to_end()
+    local ns, set, _, _, game = load({}, true)
+    local hud = ns.hud
+    game.combat = true
+    set.targetTrim(false)
+    game.rotate = true
+    game.rotateCallback()
+    assert(hud.targetPiece.steel.shown and hud.mapPiece.steel.shown and ns.pendingArt)
+    game.combat = false
+    game.core(nil, "PLAYER_REGEN_ENABLED")
+    assert(not hud.targetPiece.steel.shown and not hud.mapPiece.steel.shown and not ns.pendingArt)
+end
+
+function tests.hud_missing_files_or_containers_fall_back()
+    local file = "Interface\\AddOns\\Wyrmwork\\Textures\\unit-trim-accent.tga"
+    local ns = load({[file] = true}, true)
+    assert(not ns.hud.playerPiece.steel.shown and not ns.hud.targetPiece.steel.shown)
+    assert(ns.hud.mapPiece.steel.shown and ns.plate.dragonLeft.steel.shown)
+    ns = load({}, true, nil, false, true)
+    assert(not ns.hud.playerPiece and not ns.hud.targetPiece and not ns.hud.mapPiece)
+    assert(ns.plate.dragonLeft.steel.shown)
+end
+
 function tests.fade_can_be_turned_off()
     local ns, set = load({}, true)
     set.fade(0)
@@ -254,7 +343,7 @@ end
 function tests.works_without_the_crossbar()
     local ns, set, log = load({}, false)
     set.gryphonSize(120)
-    assert(not ns.plate and log[5]:find("crossbar not found"))
+    assert(not ns.plate and table.concat(log, "\n"):find("crossbar not found"))
 end
 
 local function cast(game, id, cooldown)
@@ -308,6 +397,27 @@ function tests.row_limit_and_side()
     assert(ns.Cooldowns.list.point[1] == "TOPRIGHT")
     set.cooldowns(false)
     assert(not ns.Cooldowns.list.shown)
+end
+
+function tests.cooldown_art_matches_theme_and_falls_back()
+    local ns, set, _, _, game = load({}, true)
+    cast(game, 2, "real")
+    local row = ns.Cooldowns.rows[1]
+    assert(row.width == 220 and row.trim.steel.width == 192 and not row.border.shown and row.trim.accent.shown)
+    local red = row.bar.barColour[1]
+    ns.Cooldowns:ShowSample()
+    set.theme(2)
+    assert(row.trim.accent.shown and row.bar.barColour[1] ~= red)
+    set.theme(5)
+    assert(row.border.shown and not row.trim.steel.shown)
+    set.theme(1)
+    set.cooldownTrim(false)
+    assert(row.border.shown and not row.trim.accent.shown and row.label.text == "Sample cooldown 1")
+    local file = "Interface\\AddOns\\Wyrmwork\\Textures\\cooldown-trim-steel.tga"
+    ns, _, _, _, game = load({[file] = true}, true)
+    cast(game, 2, "real")
+    row = ns.Cooldowns.rows[1]
+    assert(row.border.shown and not row.trim.steel.shown and row.label.text == "Spell 2")
 end
 
 function tests.sample_ends_in_combat_and_keeps_real_spells()

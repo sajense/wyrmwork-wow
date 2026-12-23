@@ -2,13 +2,14 @@
 
 <img src="docs/wyrmwork-logo.png" alt="Wyrmwork logo" width="240">
 
-Forged steel dragons and a steel ledge around the gamepad crossbar in World
-of Warcraft: Forever, with tools for each class to follow, warrior first.
+Forged steel dragons and a steel ledge around the compact gamepad crossbar in
+World of Warcraft: Forever, with matching unit frames, minimap and cooldown list.
 
 **Status: early test.** This version shows the artwork and a list of your
-running cooldowns, on any class, so both can be judged in game. The dragons,
-ledge and fade are original art. Blizzard's own art is also available, and is
-used from the game, never copied.
+running cooldowns, on any class. Original art is used for the dragons, ledge,
+fade, unit-frame trim, fixed minimap rim and cooldown borders. Native portraits,
+unit status bars, input, and map controls stay intact. The art still needs
+final in-game visual testing.
 
 ## Install on Steam Deck (Decky Loader)
 
@@ -25,7 +26,11 @@ public, because the plugin downloads releases without signing in.
 
 **Options → AddOns → Wyrmwork**: pick a theme (Iron Wyrm, Frostforged,
 Obsidian, Ashen Steel or Blizzard), and turn each piece of art on or off,
-resize it and move it. Everything works with the D-pad.
+resize or move the crossbar and cooldown list. Unit frames and minimap follow
+Blizzard's own Edit Mode position and scale. Set their opacity independently or
+turn them off. The rotating map keeps its native rim. Use **Check the art** to
+report loaded textures, native atlas sizes and active artwork. All settings use
+Blizzard's D-pad compatible options.
 
 The **cooldown list** shows the icon, name and time left of each running
 cooldown at the side of the screen. A spell joins the list after its first

@@ -1,0 +1,6 @@
+a613bab5cf6c45bbfcf200ec84f170b872b4c6fd76a2d6dac1ac6afe4a5cb827  addon/Wyrmwork/Textures/cooldown-trim-accent.tga
+52df0f4ad94d53ecc119d7a5b2101c4cc7821e42b7b84a29f004c1bd1db9d503  addon/Wyrmwork/Textures/cooldown-trim-steel.tga
+5f4a7cc902c87201bc87c20799630384011b190591fc06f5980ef987f3c903c4  addon/Wyrmwork/Textures/minimap-trim-accent.tga
+5d846da54706c8532e1686286bab733848e7380ec844ac14f64d353df75c8cb1  addon/Wyrmwork/Textures/minimap-trim-steel.tga
+baa6f81a89d02329cbf1fca0bfe70716a37839643df17264060266d126257165  addon/Wyrmwork/Textures/unit-trim-accent.tga
+86bbb477e648ea78e6c7ce13d7aca28cc7e266b6c9c001c303c0773758918c5d  addon/Wyrmwork/Textures/unit-trim-steel.tga

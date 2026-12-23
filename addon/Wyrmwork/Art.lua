@@ -82,10 +82,11 @@ local function setArt(texture, key, shown)
 end
 
 -- A steel texture with its accent on top, both cut and placed the same way.
-local function newPiece(plate, file, layer, left, right, bottom)
+local function newPiece(plate, file, layer, left, right, bottom, sublevel)
     local piece = {}
-    piece.steel = plate:CreateTexture(nil, layer, nil, 1)
-    piece.accent = plate:CreateTexture(nil, layer, nil, 2)
+    sublevel = sublevel or 1
+    piece.steel = plate:CreateTexture(nil, layer, nil, sublevel)
+    piece.accent = plate:CreateTexture(nil, layer, nil, sublevel + 1)
     piece.loaded = true
     for kind, texture in pairs({ steel = piece.steel, accent = piece.accent }) do
         if not texture:SetTexture(FILES .. file .. "-" .. kind .. ".tga") then piece.loaded = false end
@@ -95,10 +96,11 @@ local function newPiece(plate, file, layer, left, right, bottom)
     return piece
 end
 
-local function showPiece(piece, theme, shown)
+local function showPiece(piece, theme, shown, opacity)
     for kind, texture in pairs({ steel = piece.steel, accent = piece.accent }) do
         local colour = theme[kind]
-        texture:SetShown(shown and colour ~= nil)
+        texture:SetShown(shown and piece.loaded and colour ~= nil)
+        texture:SetAlpha(opacity or 1)
         if colour then texture:SetVertexColor(colour[1] / 255, colour[2] / 255, colour[3] / 255) end
     end
 end
@@ -109,6 +111,24 @@ local function placePiece(piece, width, height, ...)
         texture:ClearAllPoints()
         texture:SetPoint(...)
     end
+end
+
+-- Shared implementation for our display-only two-layer textures.
+function WA:GetTheme()
+    return WA.THEMES[math.floor(self.db.theme + 0.5)] or WA.THEMES[1]
+end
+
+function WA:NewTintedPiece(parent, file, layer, left, right, bottom, sublevel)
+    return newPiece(parent, file, layer, left, right, bottom, sublevel)
+end
+
+function WA:PlaceTintedPiece(piece, width, height, ...)
+    placePiece(piece, width, height, ...)
+end
+
+function WA:ShowTintedPiece(piece, enabled, opacity)
+    local theme = self:GetTheme()
+    showPiece(piece, theme, enabled and theme.steel ~= nil, opacity)
 end
 
 function WA:Report()
@@ -137,13 +157,23 @@ function WA:Report()
         local info = C_Texture.GetAtlasInfo(art[2])
         table.insert(sizes, art[1] .. " " .. (info and ("%dx%d"):format(info.width, info.height) or "missing"))
     end
-    print("|cffc79c6eWyrmwork|r sizes: " .. table.concat(sizes, ", "))
+    print("|cffc79c6eWyrmwork|r atlas: " .. table.concat(sizes, ", ", 1, 3))
+    print("|cffc79c6eWyrmwork|r atlas: " .. table.concat(sizes, ", ", 4, 5))
     if not self.plate then
         print("|cffc79c6eWyrmwork|r gamepad crossbar not found, so the bar art can't show.")
     end
     if not self.ring then
         print("|cffc79c6eWyrmwork|r player portrait not found, so its dragon can't show.")
     end
+    if self.plate then
+        local plate = self.plate
+        local function state(texture) return texture:IsShown() and "on" or "off" end
+        print(("|cffc79c6eWyrmwork|r crossbar: dragons %s, ledge %s, fade %s"):format(
+            state(plate.dragonLeft.steel), state(plate.ledgeMiddle.steel), state(plate.fade)))
+        print(("|cffc79c6eWyrmwork|r legacy: caps %s, stone %s, metal %s, bronze %s"):format(
+            state(plate.left), state(plate.stone), state(plate.metal), state(plate.bronze)))
+    end
+    self:ReportHUD()
 end
 
 function WA:Create()
@@ -188,6 +218,7 @@ function WA:Create()
         self.ring = holder:CreateTexture(nil, "OVERLAY")
         self.portrait = container.PlayerPortrait
     end
+    self:CreateHUD()
 end
 
 -- Our dragons on a steel ledge. The ledge reaches under both dragons.
@@ -217,7 +248,7 @@ local function applyPlate(plate, anchor, db)
     plate:SetSize(db.plateWidth, db.plateHeight)
     plate:ClearAllPoints()
     plate:SetPoint("CENTER", anchor, "CENTER", 0, db.plateOffset)
-    local theme = WA.THEMES[math.floor(db.theme + 0.5)] or WA.THEMES[1]
+    local theme = WA:GetTheme()
     local blizzard = theme.steel == nil
     -- Preserve the old options, but never let their solid borders cover a custom theme.
     plate.stone:SetShown(blizzard and db.stone and not not plate.hasStone)
@@ -247,7 +278,7 @@ end
 -- frame. Yours is on the left, so the art is mirrored. Offsets are the
 -- target frame's own, measured from the portrait's centre.
 local function applyRing(ring, portrait, db)
-    local theme = WA.THEMES[math.floor(db.theme + 0.5)] or WA.THEMES[1]
+    local theme = WA:GetTheme()
     local key = db.winged and "ringWinged" or "ring"
     local info = C_Texture.GetAtlasInfo(ART[key])
     if not (theme.steel == nil and db.portrait and info) then
@@ -274,4 +305,5 @@ function WA:Apply()
     self.pendingArt = nil
     if self.plate then applyPlate(self.plate, self.anchor, self.db) end
     if self.ring then applyRing(self.ring, self.portrait, self.db) end
+    self:ApplyHUD()
 end
