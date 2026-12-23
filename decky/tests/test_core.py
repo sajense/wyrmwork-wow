@@ -315,17 +315,19 @@ def test_layout_module_and_forged_art_survive_upgrade(tmp_path):
     saved = tmp_path.joinpath(target).parent.parent / "WTF" / "Account" / "123" / "SavedVariables" / "Wyrmwork.lua"
     saved.parent.mkdir(parents=True)
     saved.write_text("WyrmworkDB = { theme = 1 }")
-    initial = fake_fetch(make_zip("0.7.0"))
+    initial = fake_fetch(make_zip("0.8.0"))
     release = core.fetch_latest_release("x/y", fetch=initial)
     core.download_and_install(release, [target], str(tmp_path / "tmp"), fetch=initial)
     texture = b"\x00\x02\xff\xa5" * 64
-    updated = fake_fetch(make_zip("0.8.0", {
+    updated = fake_fetch(make_zip("0.9.0", {
         "Wyrmwork/Layout.lua": b"-- native layout installer",
-        "Wyrmwork/Textures/forged-nest.tga": texture,
+        "Wyrmwork/Textures/forged-iron-foundation.tga": texture,
+        "Wyrmwork/Textures/forged-iron-diamond.tga": texture,
     }))
-    core.download_and_install(dict(release, version="0.8.0"), [target], str(tmp_path / "tmp"), fetch=updated)
+    core.download_and_install(dict(release, version="0.9.0"), [target], str(tmp_path / "tmp"), fetch=updated)
     with open(os.path.join(target, "Wyrmwork", "Layout.lua"), "rb") as f:
         assert f.read() == b"-- native layout installer"
-    with open(os.path.join(target, "Wyrmwork", "Textures", "forged-nest.tga"), "rb") as f:
-        assert f.read() == texture
+    for filename in ("forged-iron-foundation.tga", "forged-iron-diamond.tga"):
+        with open(os.path.join(target, "Wyrmwork", "Textures", filename), "rb") as f:
+            assert f.read() == texture
     assert saved.read_text() == "WyrmworkDB = { theme = 1 }"
