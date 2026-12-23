@@ -36,3 +36,7 @@ the screen. A spell joins the list after its first use, and each can be turned o
 ## License
 
 Copyright (c) 2026 sajense. All rights reserved. See [LICENSE](LICENSE).
+
+### Iron Wyrm Reborn
+
+Original sculpted steel dragons and the shallow ember-inlaid cradle replace the old plate in Iron Wyrm, with matching portrait, minimap, cooldown, swing, compact party/raid, chat and group-manager art. Existing native controls, targeting and Edit Mode remain available. The left cooldown list follows visible group frames out of combat and reclaims the top-left space when solo. Other themes and Blizzard fallback are preserved.

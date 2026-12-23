@@ -230,3 +230,23 @@ first and fewer settings. The private screenshot is not included in the reposito
 - Test in game: screenshot on bright and dark terrain, held triggers and all BoilerDeck grips,
   cooldown sample and combat transitions, target rare/elite and player resource state, minimap edge
   markers/rotation and D-pad settings. Approval depends on Steven's real Deck feedback.
+
+## Iron Wyrm Reborn: approved visual direction
+
+The screenshot-based solo/chat, five-member compact party and 40-member raid concepts were approved on 23 December. The private concept and screenshot files are **not** distributed. Original generated transparent masters are in `artwork/source/forged-originals`; the export script `artwork/source/build-forged-originals.sh` (ImageMagick) writes the client textures, and `artwork/previews/forged-originals-sha256.txt` records their hashes. No extracted game art.
+
+| Texture | Canvas | Used area | Purpose |
+| --- | --- | --- | --- |
+| forged-dragon | 512×256 | 308×152 | Full-colour crouched dark-steel dragon; mirrored counterpart |
+| forged-cradle | 1024×128 | 1024×102 | Low original copper/ember ledge, open above |
+| forged-unit | 512×256 | 464×200 | 232×100 portrait/bar decoration with native openings |
+| forged-map | 512×512 | centered | Reprojected narrow ring, cleared radius 100 logical units |
+| forged-row | 512×64 | 384×52 | Compact cooldown and swing timer bevel |
+| forged-group | 256×128 | 144×72 | Thin group unit edge, native selection/health untouched |
+| forged-border | 256×256 | full | 8-slice chat and management drawer corners/edges |
+
+All files are uncompressed type-2 32-bit top-left-origin TGA, straight alpha. The native player/target portrait and bar bounds are cleared; normal/rare/elite status, focus and native content are still separate higher layers. The original map ring has a transparent center and is disabled in rotating-map mode. The full-colour assets are used by Iron Wyrm; existing alternate themes and previous art remain intact as fallback. The full-colour cradle replaces the tall housing and fade only if the set is present. The native top bar is **not** removed: Forever `Blizzard_GamepadActionBars/PageUnit.lua` lines 108–155 and MainActionBarFrame XML show actual action/target/stance/possess controls. Confirm the user's separate native cooldown manager via in-game test and disable duplicates through supported native settings if appropriate.
+
+**Group and auxiliary HUD.** Forever branch `Blizzard_UnitFrame/Shared/CompactPartyFrame.lua`, `CompactRaidGroup.xml`, `CompactUnitFrame.xml`, and `Blizzard_CompactRaidFrames/Blizzard_CompactRaidFrameContainer.lua` expose compact party/raid unit frames and `ApplyToFrames`. Skin only our own textures; native targeting, health, role/auras, range and selection remain untouched. Party has five units including self. Use out-of-combat discovery, native Edit Mode positioning, and place the add-on-owned left cooldown list below actual visible group units, reserving lower screen space for player/chat. Preserve native roster on collapse; `Blizzard_CompactRaidFrames/Mainline/Blizzard_CompactRaidFrameManager.xml` exposes displayFrame and GamepadInputIcon independently. No native bindings or menus opened by addon. `Blizzard_ChatFrameBase/Mainline/FloatingChatFrame.xml` provides ChatFrame1–10; original border and dark backing follow these native windows; tabs/input remain native. `Blizzard_SwingTimer/Blizzard_SwingTimer.xml` provides three native Edit Mode swing frames; trim only, never inspect durations. Native layout positioning (party/raid upper-left, swing meters below player) should be verified/adjusted in Edit Mode rather than overriding protected anchors or writing Blizzard layout fields.
+
+**Client QA still required**: all visual output at 1280×800; compare actual impact/geometry to approved art; native top row identification, trigger-expanded controls, BoilerDeck clearance and XP; character class/vehicle/rare/elite status, minimap markers and rotation; chat tabs, input and scroll; party/raid native D-pad selection and debuffs, manager collapsed/expanded, roster hide and growth, cooldown fit and behavior during combat; swing bars via native Edit Mode and real melee/ranged events. No game testing claimed.

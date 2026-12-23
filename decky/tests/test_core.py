@@ -183,6 +183,8 @@ def test_update_preserves_texture_bytes_and_saved_variables(tmp_path):
         "unit-trim-steel", "unit-trim-accent",
         "minimap-trim-steel", "minimap-trim-accent",
         "cooldown-trim-steel", "cooldown-trim-accent",
+        "forged-border", "forged-cradle", "forged-dragon", "forged-group",
+        "forged-map", "forged-row", "forged-unit",
     ]
     contents = {
         f"Wyrmwork/Textures/{name}.tga": texture + bytes([i])
