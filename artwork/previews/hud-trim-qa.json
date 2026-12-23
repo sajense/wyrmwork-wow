@@ -9,12 +9,12 @@
       200
     ],
     "alphaBounds": [
-      177,
-      42,
-      258,
-      118
+      32,
+      22,
+      406,
+      150
     ],
-    "visiblePixels": 5879
+    "visiblePixels": 14820
   },
   "minimap-trim": {
     "canvas": [
@@ -26,12 +26,12 @@
       512
     ],
     "alphaBounds": [
-      43,
-      43,
-      426,
-      426
+      41,
+      41,
+      430,
+      430
     ],
-    "visiblePixels": 16764
+    "visiblePixels": 20740
   },
   "cooldown-trim": {
     "canvas": [
@@ -44,10 +44,10 @@
     ],
     "alphaBounds": [
       0,
-      1,
+      0,
       384,
-      50
+      52
     ],
-    "visiblePixels": 6551
+    "visiblePixels": 8114
   }
 }

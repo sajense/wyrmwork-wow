@@ -2,11 +2,11 @@
 
 <img src="docs/wyrmwork-logo.png" alt="Wyrmwork logo" width="240">
 
-Forged steel dragons and a steel ledge around the compact gamepad crossbar in
+Forged steel dragons and a sculpted dark-metal housing around the compact gamepad crossbar in
 World of Warcraft: Forever, with matching unit frames, minimap and cooldown list.
 
 **Status: early test.** This version shows the artwork and a list of your
-running cooldowns, on any class. Original art is used for the dragons, ledge,
+running cooldowns, on any class. Original art is used for the dragons, housing, ledge,
 fade, unit-frame trim, fixed minimap rim and cooldown borders. Native portraits,
 unit status bars, input, and map controls stay intact. The art still needs
 final in-game visual testing.
@@ -24,17 +24,14 @@ public, because the plugin downloads releases without signing in.
 
 ## Settings
 
-**Options → AddOns → Wyrmwork**: pick a theme (Iron Wyrm, Frostforged,
-Obsidian, Ashen Steel or Blizzard), and turn each piece of art on or off,
-resize or move the crossbar and cooldown list. Unit frames and minimap follow
-Blizzard's own Edit Mode position and scale. Set their opacity independently or
-turn them off. The rotating map keeps its native rim. Use **Check the art** to
-report loaded textures, native atlas sizes and active artwork. All settings use
-Blizzard's D-pad compatible options.
+**Options → AddOns → Wyrmwork**: choose a theme (Iron Wyrm, Frostforged, Obsidian, Ashen Steel
+or Blizzard), enable the cooldown list, and choose its side. The artwork is designed to work out of
+the box; unit frames and minimap follow Blizzard's Edit Mode. The rotating map keeps its native rim.
+Use the Testing section to check textures, show sample cooldowns or restore the designed artwork
+layout. All controls use Blizzard's D-pad compatible options.
 
-The **cooldown list** shows the icon, name and time left of each running
-cooldown at the side of the screen. A spell joins the list after its first
-use, and each one can be turned off. **Show a sample** helps you place it.
+The **cooldown list** shows the icon, name and time left of each running cooldown at the side of
+the screen. A spell joins the list after its first use, and each can be turned off.
 
 ## License
 

@@ -24,11 +24,12 @@ local FILES = "Interface\\AddOns\\Wyrmwork\\Textures\\"
 -- A soft-edged shape, tinted black. A little larger than the plate area.
 local FADE = "crossbar-fade-mask"
 local FADE_SCALE = 1.2
+local HOUSING_U, HOUSING_V = 350 / 512, 320 / 512
 
 -- Steel and accent colours, 0 to 255. Ashen Steel has no accent. The last
 -- theme has no colours: it uses Blizzard's own dragons and no ledge.
 WA.THEMES = {
-    { name = "Iron Wyrm", steel = { 219, 219, 219 }, accent = { 238, 160, 79 } },
+    { name = "Iron Wyrm", steel = { 204, 192, 175 }, accent = { 224, 145, 72 } },
     { name = "Frostforged", steel = { 224, 238, 255 }, accent = { 110, 199, 255 } },
     { name = "Obsidian", steel = { 166, 166, 183 }, accent = { 177, 126, 235 } },
     { name = "Ashen Steel", steel = { 246, 246, 246 } },
@@ -145,6 +146,7 @@ function WA:Report()
         table.insert(self.plate.hasFade and found or missing, "crossbar fade")
         table.insert(self.plate.hasDragons and found or missing, "Wyrmwork dragons")
         table.insert(self.plate.hasLedge and found or missing, "steel ledge")
+        table.insert(self.plate.hasHousing and found or missing, "forge housing")
     end
     print("|cffc79c6eWyrmwork|r found: " .. (#found > 0 and table.concat(found, ", ") or "none"))
     print("|cffc79c6eWyrmwork|r missing: " .. (#missing > 0 and table.concat(missing, ", ") or "none"))
@@ -170,6 +172,7 @@ function WA:Report()
         local function state(texture) return texture:IsShown() and "on" or "off" end
         print(("|cffc79c6eWyrmwork|r crossbar: dragons %s, ledge %s, fade %s"):format(
             state(plate.dragonLeft.steel), state(plate.ledgeMiddle.steel), state(plate.fade)))
+        print("|cffc79c6eWyrmwork|r housing: " .. state(plate.housingLeft.steel))
         print(("|cffc79c6eWyrmwork|r legacy: caps %s, stone %s, metal %s, bronze %s"):format(
             state(plate.left), state(plate.stone), state(plate.metal), state(plate.bronze)))
     end
@@ -190,6 +193,9 @@ function WA:Create()
         -- The metal art may have a dark middle, so the stone goes on top of it.
         plate.metal = plate:CreateTexture(nil, "BACKGROUND")
         plate.metal:SetAllPoints()
+        plate.housingLeft = newPiece(plate, "crossbar-housing", "BORDER", 0, HOUSING_U, HOUSING_V, 1)
+        plate.housingRight = newPiece(plate, "crossbar-housing", "BORDER", HOUSING_U, 0, HOUSING_V, 1)
+        plate.hasHousing = plate.housingLeft.loaded and plate.housingRight.loaded
         plate.bronze = plate:CreateTexture(nil, "ARTWORK")
         plate.bronze:SetAllPoints()
         plate.stone = plate:CreateTexture(nil, "BORDER")
@@ -250,6 +256,11 @@ local function applyPlate(plate, anchor, db)
     plate:SetPoint("CENTER", anchor, "CENTER", 0, db.plateOffset)
     local theme = WA:GetTheme()
     local blizzard = theme.steel == nil
+    local housing = not blizzard and db.housing and plate.hasHousing
+    showPiece(plate.housingLeft, theme, housing)
+    showPiece(plate.housingRight, theme, housing)
+    placePiece(plate.housingLeft, db.plateWidth / 2, db.plateHeight, "RIGHT", plate, "CENTER")
+    placePiece(plate.housingRight, db.plateWidth / 2, db.plateHeight, "LEFT", plate, "CENTER")
     -- Preserve the old options, but never let their solid borders cover a custom theme.
     plate.stone:SetShown(blizzard and db.stone and not not plate.hasStone)
     plate.fade:SetSize(db.plateWidth * FADE_SCALE, db.plateHeight * FADE_SCALE)

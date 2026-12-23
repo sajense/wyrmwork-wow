@@ -17,6 +17,7 @@ end
 
 local function load(missing, withBar, saved, startInCombat, noHUD)
     local log, handler, settings, checkButton = {}, nil, {}, nil
+    local testingButtons = {}
     local game = { cooldowns = {}, combat = startInCombat or false, timers = {}, rotate = false }
     local function widget()
         local methods = {
@@ -120,7 +121,11 @@ local function load(missing, withBar, saved, startInCombat, noHUD)
     _G.UnitClass = function() return "Warrior", "WARRIOR" end
     _G.CreateSettingsListSectionHeaderInitializer = function() return {} end
     _G.MinimalSliderWithSteppersMixin = { Label = { Right = 1 } }
-    _G.CreateSettingsButtonInitializer = function(_, _, click) checkButton = click return {} end
+    _G.CreateSettingsButtonInitializer = function(_, label, click)
+        testingButtons[label] = click
+        if label == "Check the art" then checkButton = click end
+        return {}
+    end
     _G.SettingsPanel = { GetLayout = function() return { AddInitializer = function() end } end }
     _G.Settings = {
         VarType = { Boolean = "boolean", Number = "number" },
@@ -142,15 +147,56 @@ local function load(missing, withBar, saved, startInCombat, noHUD)
     handler(nil, "ADDON_LOADED", ADDON)
     handler(nil, "PLAYER_LOGIN")
     _G.print = realPrint
-    return ns, settings, log, checkButton, game
+    game.settings, game.testingButtons = settings, testingButtons
+    -- Hidden design values remain supported in saved variables; test them separately
+    -- from the compact in-game settings panel.
+    local set = setmetatable({}, { __index = function(_, key)
+        return settings[key] or (ns.DEFAULTS[key] ~= nil and function(value)
+            ns.db[key] = value
+            ns:Apply()
+            ns.Cooldowns:Apply()
+        end or nil)
+    end })
+    return ns, set, log, checkButton, game
 end
 
 local tests = {}
+
+function tests.finished_layout_has_few_visible_settings()
+    local ns, _, _, _, game = load({}, true)
+    local count = 0
+    for _ in pairs(game.settings) do count = count + 1 end
+    assert(count == 3 and game.settings.theme and game.settings.cooldowns and game.settings.cooldownRight)
+    assert(game.testingButtons["Check the art"] and game.testingButtons["Show sample cooldowns"])
+    assert(not game.settings.plateWidth and not game.settings.gryphonSize)
+    ns.db.plateWidth, ns.db.housing, ns.db.theme, ns.db.cooldownRight = 410, false, 2, true
+    game.testingButtons["Restore artwork layout"]()
+    assert(ns.db.plateWidth == 350 and ns.db.housing and ns.db.theme == 2 and ns.db.cooldownRight)
+    assert(ns.plate.housingLeft.steel.shown and ns.plate.housingLeft.steel.width == 175)
+end
+
+function tests.housing_pair_is_atomic_and_combat_safe()
+    local file = "Interface\\AddOns\\Wyrmwork\\Textures\\crossbar-housing-accent.tga"
+    local ns, _, log = load({[file] = true}, true)
+    assert(not ns.plate.housingLeft.steel.shown and not ns.plate.housingRight.steel.shown)
+    assert(ns.plate.fade.shown and ns.plate.dragonLeft.steel.shown and log[2]:find("forge housing"))
+    local set, check, game
+    ns, set, log, check, game = load({}, true)
+    assert(check and log)
+    game.combat = true
+    set.housing(false)
+    assert(ns.plate.housingLeft.steel.shown and ns.pendingArt)
+    game.combat = false
+    game.core(nil, "PLAYER_REGEN_ENABLED")
+    assert(not ns.plate.housingLeft.steel.shown and not ns.plate.housingRight.steel.shown)
+end
 
 function tests.shows_art_by_default()
     local ns, _, log = load({}, true)
     local plate = ns.plate
     assert(plate.dragonLeft.steel.shown and plate.dragonRight.accent.shown and plate.fade.shown)
+    assert(plate.housingLeft.steel.shown and plate.housingRight.accent.shown)
+    assert(plate.housingLeft.steel.width == 175 and plate.housingRight.steel.mirrored)
     assert(plate.ledgeLeft.steel.shown and plate.ledgeMiddle.accent.shown and plate.ledgeRight.steel.shown)
     assert(not plate.left.shown and not plate.right.shown)
     assert(not ns.plate.stone.shown and not ns.plate.metal.shown)
@@ -165,6 +211,7 @@ function tests.settings_change_the_art()
     set.theme(5)
     assert(ns.ring.shown and ns.ring.mirrored)
     assert(ns.plate.left.shown and not ns.plate.dragonLeft.steel.shown and not ns.plate.ledgeLeft.steel.shown)
+    assert(not ns.plate.housingLeft.steel.shown and not ns.plate.housingRight.steel.shown)
     set.wyverns(true)
     assert(ns.plate.left.atlas == "ui-hud-actionbar-wyvern-left")
     set.bronze(true)

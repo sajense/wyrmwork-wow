@@ -7,6 +7,7 @@ local ADDON_NAME, WA = ...
 WA.DEFAULTS = {
     theme = 1, -- a position in WA.THEMES
     ledge = true,
+    housing = true,
     gryphons = true,
     wyverns = false,
     gryphonSize = 90,
@@ -43,6 +44,19 @@ local CHANGED = {
     -- Layout 3 hides the legacy art in custom themes without clearing its preferences.
     [3] = {},
 }
+
+-- Recovery for testing: restore artwork layout without touching the player's
+-- chosen theme, Blizzard preferences, saved spells or cooldown placement.
+function WA:ResetArtwork()
+    local keys = {
+        "housing", "ledge", "gryphons", "gryphonSize", "gryphonGap", "gryphonHeight",
+        "fade", "plateWidth", "plateHeight", "plateOffset", "playerTrim",
+        "targetTrim", "unitTrimOpacity", "minimapTrim", "minimapTrimOpacity", "cooldownTrim",
+    }
+    for _, key in ipairs(keys) do self.db[key] = self.DEFAULTS[key] end
+    self:Apply()
+    self.Cooldowns:Apply()
+end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
