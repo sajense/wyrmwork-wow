@@ -90,21 +90,30 @@ local function showBorder(border, enabled)
     end
 end
 
--- A BACKGROUND-strata child, not a texture on the higher-level PageUnit,
--- keeps the shell behind both the unmodified and modifier action bars.
--- Missing art leaves native icons alone rather than falling back to an overlay.
-local function makeShell(page, anchor)
-    local pair = {}
-    local backing = CreateFrame("Frame", nil, page)
+-- Forever ActionBarStyles resizes the active bar from 208x68 to 266x86.
+-- In compact mode PageUnit shows exactly one standard bar. Each carries
+-- its own low-strata backing, sized from bar edges without combat scripts.
+local function makeShell(bar)
+    local backing = CreateFrame("Frame", nil, bar)
     backing:SetFrameStrata("BACKGROUND")
     backing:SetFrameLevel(0)
-    backing:SetAllPoints(anchor)
+    backing:SetAllPoints(bar)
+    local pair = { backing = backing }
     for i = 1, 2 do
-        local asset = WA:NewOriginal(backing, "forged-iron-diamond", "BACKGROUND", 0, 1, 192 / 256, 1)
-        WA:PlaceOriginal(asset, 146, 108, "CENTER", anchor, "CENTER", i == 1 and -69 or 69, -1)
-        pair[i] = asset
+        local left = i == 1
+        local panel = CreateFrame("Frame", nil, backing)
+        panel:SetPoint("TOPLEFT", bar, left and "TOPLEFT" or "TOP", left and -15 or 3, 10)
+        panel:SetPoint("BOTTOMRIGHT", bar, left and "BOTTOM" or "BOTTOMRIGHT", left and -3 or 9, -10)
+        -- Clipped steel corners leave room for the square D-pad's outer corners.
+        local border = makeBorder(panel, "BACKGROUND", 13, 0, "forged-suite-chat", 46 / 256)
+        border.background = panel:CreateTexture(nil, "BACKGROUND", nil, 0)
+        border.background:SetPoint("TOPLEFT", 5, -5)
+        border.background:SetPoint("BOTTOMRIGHT", -5, 5)
+        border.background:SetColorTexture(0.028, 0.024, 0.032, 0.86)
+        border.panel = panel
+        pair[i] = border
     end
-    return pair, backing
+    return pair
 end
 
 function WA:RefreshNests()
@@ -114,14 +123,17 @@ function WA:RefreshNests()
     if not page or not page.ShouldUseCompactLayout then return end
     local compact = page:ShouldUseCompactLayout()
     local enabled = not issecretvalue(compact) and compact == true
-    local shell = self.extras.shell
-    if enabled and page.BottomCenteredAnchor and not shell then
-        shell, self.extras.shellFrame = makeShell(page, page.BottomCenteredAnchor)
-        self.extras.shell = shell
+    for _, key in ipairs({"TopCenteredAnchor", "LeftCenteredAnchor", "RightCenteredAnchor",
+        "BottomCenteredAnchor"}) do
+        local anchor = page[key]
+        local bar = anchor and anchor.Bar
+        if enabled and bar and bar.Left and bar.Right and not self.extras.nests[bar] then
+            self.extras.nests[bar] = makeShell(bar)
+        end
     end
-    local hasShell = shell and shell[1].loaded and shell[2].loaded
-    if shell then
-        for _, asset in ipairs(shell) do self:ShowOriginal(asset, enabled and hasShell) end
+    for _, pair in pairs(self.extras.nests) do
+        local show = enabled and pair[1].complete and pair[2].complete
+        for _, border in ipairs(pair) do showBorder(border, show) end
     end
 end
 
@@ -177,7 +189,7 @@ end
 -- Only two static decorative native regions are colour graded, never the
 -- actual progress, status, text, cooldown or selection. Restore the original
 -- RGB when switching themes, and refuse forbidden/protected parents.
-local function gradeNative(extras, frame, region, art)
+local function gradeNative(extras, frame, region, art, collar)
     if not accessible(frame) or not accessible(region) or not art or not art.loaded then return end
     local protected = frame:IsProtected()
     if issecretvalue(protected) or protected then return end
@@ -188,10 +200,10 @@ local function gradeNative(extras, frame, region, art)
         entry = { r, g, b, a }
         extras.grading[region] = entry
     end
-    local active = WA:GetTheme() == WA.THEMES[1]
+    local active = WA:GetTheme() == WA.THEMES[1] and art.texture:IsShown()
     if active ~= entry.active then
         if active then
-            region:SetVertexColor(entry[1] * 0.42, entry[2] * 0.37, entry[3] * 0.30, entry[4])
+            region:SetVertexColor(entry[1], entry[2], entry[3], collar and entry[4] * 0.22 or 0)
         else
             region:SetVertexColor(entry[1], entry[2], entry[3], entry[4])
         end
@@ -238,6 +250,49 @@ local function refreshCombatArt(extras)
     end
 end
 
+-- One continuous chat surround. Follow the actual input's bottom and right
+-- edges even when it fades. Native tabs, input and scrollbar stay interactive.
+local function chatPanel(extras, chat)
+    if extras.borders[chat] then return end
+    local panel = CreateFrame("Frame", nil, chat)
+    panel:SetFrameStrata("BACKGROUND")
+    panel:SetFrameLevel(0)
+    panel:SetPoint("TOPLEFT", chat, "TOPLEFT", -15, 16)
+    panel:SetPoint("BOTTOMRIGHT", chat.editBox or chat, "BOTTOMRIGHT", 7, -6)
+    addBorder(extras, panel, "BACKGROUND", 18, 0.88, 0, "forged-suite-chat", 46 / 256)
+    local border = extras.borders[panel]
+    border.panel = panel
+    extras.borders[chat], extras.borders[panel] = border, nil
+end
+
+-- The native 17-unit container owns its 14-unit fill. The new rail has a
+-- 16-unit aperture with two fixed-width end caps outside the progress range.
+local function trackingRail(extras, frame)
+    if not accessible(frame) then return end
+    local rail = extras.borders[frame]
+    if not rail then
+        rail = { pieces = {}, complete = true }
+        for i, uv in ipairs({{0, 48}, {48, 976}, {976, 1024}}) do
+            local piece = WA:NewOriginal(frame, "forged-fitted-xp", "OVERLAY", uv[1]/1024, uv[2]/1024, 1, 2)
+            local tex = piece.texture
+            if i == 2 then
+                tex:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 5)
+                tex:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, -10)
+            else
+                tex:SetSize(24, 32)
+                tex:SetPoint(i == 1 and "TOPRIGHT" or "TOPLEFT", frame,
+                    i == 1 and "TOPLEFT" or "TOPRIGHT", 0, 5)
+            end
+            rail.pieces[i] = piece
+            rail.complete = rail.complete and not not piece.loaded
+        end
+        extras.borders[frame] = rail
+        showBorder(rail, true)
+    end
+    showBorder(rail, true)
+    if rail.complete then gradeNative(extras, frame, frame.BarFrameTexture, rail.pieces[1]) end
+end
+
 function WA:RefreshExtras()
     if InCombatLockdown() or not self.extras then return end
     local extras = self.extras
@@ -252,24 +307,12 @@ function WA:RefreshExtras()
     -- Native chat windows retain tabs, input, scroll and visibility.
     for i = 1, 10 do
         local chat = _G["ChatFrame" .. i]
-        if chat then
-            -- Give native text breathing room; the native tabs and input preserve focus.
-            addBorder(extras, chat, "BACKGROUND", 16, 0.92, 12, "forged-suite-chat", 46 / 256)
-            addBorder(extras, _G["ChatFrame" .. i .. "Tab"], "BACKGROUND", 8, 0.8, 2)
-            addBorder(extras, chat.editBox, "BACKGROUND", 8, 0.92, 2)
-        end
+        if chat then chatPanel(extras, chat) end
     end
-    -- Mainline StatusTrackingBar.xml declares these two native containers.
-    -- Preserve bar fill, segments, fade, text and tooltips; add only thin exterior edging.
     local tracking = _G.StatusTrackingBarManager
     if tracking then
-        local main, secondary = tracking.MainStatusTrackingBarContainer, tracking.SecondaryStatusTrackingBarContainer
-        detail(extras, main, main, "forged-suite-xp", 8, 5, "BORDER")
-        detail(extras, secondary, secondary, "forged-suite-xp", 8, 5, "BORDER")
-        if accessible(main) then gradeNative(extras, main, main.BarFrameTexture, extras.details[main]) end
-        if accessible(secondary) then
-            gradeNative(extras, secondary, secondary.BarFrameTexture, extras.details[secondary])
-        end
+        trackingRail(extras, tracking.MainStatusTrackingBarContainer)
+        trackingRail(extras, tracking.SecondaryStatusTrackingBarContainer)
     end
     local manager = _G.CompactRaidFrameManager
     if manager then
@@ -285,7 +328,18 @@ function WA:RefreshExtras()
             extras.swings[frame] = trim
             self:ShowOriginal(trim, true)
         end
-        if accessible(frame) then gradeNative(extras, frame, frame.Border, extras.swings[frame]) end
+        if accessible(frame) then
+            self:ShowOriginal(extras.swings[frame], true)
+            gradeNative(extras, frame, frame.Border, extras.swings[frame])
+        end
+    end
+    local hud = self.hud
+    if hud then
+        for _, key in ipairs({"player", "target"}) do
+            local frame = hud[key]
+            if accessible(frame) then gradeNative(extras, frame, frame.FrameTexture, hud[key .. "Iron"], true) end
+        end
+        gradeNative(extras, _G.MinimapBackdrop, _G.MinimapCompassTexture, hud.mapIron, true)
     end
     refreshCombatArt(extras)
 end
@@ -325,12 +379,9 @@ function WA:ReportExtras()
     if not extras then return end
     local count = 0
     for bar, pair in pairs(extras.nests) do
-        if visible(bar) and pair[1].texture:IsShown() then count = count + 1 end
+        if visible(bar) and pair[1].background:IsShown() then count = count + 1 end
     end
-    local shell = extras.shell
-    local shellVisible = shell and shell[1].texture:IsShown() and shell[2].texture:IsShown()
-    print(("|cffc79c6eWyrmwork|r compact shell: %s (%d fallback bars)"):format(
-        shellVisible and "on" or "off", count))
+    print(("|cffc79c6eWyrmwork|r visible compact surrounds %d"):format(count))
     local function viewerState(frame)
         if not frame then return "not found" end
         return visible(frame) and "visible" or "hidden"

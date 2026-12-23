@@ -48,9 +48,9 @@ local function load(missing, withBar, saved, startInCombat, noHUD, withOriginal)
                 if own then assert(io.open("addon/" .. own:gsub("\\", "/"), "rb"), file):close() end
                 return not missing[file] and (withOriginal or not tostring(file):find("forged%-"))
             end,
-            SetVertexColor = function(w, r, g, b)
+            SetVertexColor = function(w, r, g, b, a)
                 assert(r <= 1 and g <= 1 and b <= 1)
-                w.colour = { r, g, b }
+                w.colour = { r, g, b, a }
             end,
             SetSize = function(w, width, height) w.width, w.height = width, height end,
             GetWidth = function(w) return w.width end,
@@ -546,11 +546,11 @@ end
 
 function tests.original_asset_missing_uses_previous_safe_art()
     local base = "Interface\\AddOns\\Wyrmwork\\Textures\\"
-    local ns = load({[base .. "forged-iron-foundation.tga"] = true}, true, nil, false, false, true)
+    local ns = load({[base .. "forged-fitted-base.tga"] = true}, true, nil, false, false, true)
     assert(not ns.plate.ironFoundation.texture.shown and ns.plate.forgedLeft.texture.shown)
     assert(ns.plate.forgedCradle.texture.shown and not ns.plate.dragonLeft.steel.shown)
     ns = load({
-        [base .. "forged-iron-foundation.tga"] = true, [base .. "forged-cradle.tga"] = true,
+        [base .. "forged-fitted-base.tga"] = true, [base .. "forged-cradle.tga"] = true,
         [base .. "forged-iron-unit.tga"] = true, [base .. "forged-iron-map.tga"] = true,
     }, true, nil, false, false, true)
     assert(not ns.plate.forgedLeft.texture.shown and not ns.plate.forgedCradle.texture.shown)
@@ -590,11 +590,12 @@ function tests.drawers_chat_and_swing_art_uses_native_visibility()
     xp.BarFrameTexture, swing.Border = game.widget(), game.widget()
     _G.StatusTrackingBarManager = { MainStatusTrackingBarContainer = xp }
     ns:Apply()
-    assert(ns.extras.details[xp].loaded and not xp.point)
-    assert(xp.BarFrameTexture.colour[1] == 0.42 and swing.Border.colour[1] == 0.42)
+    assert(ns.extras.borders[xp].complete and #ns.extras.borders[xp].pieces == 3 and not xp.point)
+    assert(xp.BarFrameTexture.colour[4] == 0 and swing.Border.colour[4] == 0)
     assert(#ns.extras.borders[chat].pieces == 8 and ns.extras.borders[drawer].complete)
-    assert(ns.extras.borders[chat].pieces[1].texture.point[4] == -12)
-    assert(ns.extras.borders[_G.ChatFrame1Tab].complete and ns.extras.borders[chat.editBox].complete)
+    assert(ns.extras.borders[chat].panel.point[2] == chat.editBox)
+    assert(not ns.extras.borders[chat.editBox] and not ns.extras.borders[_G.ChatFrame1Tab])
+    assert(ns.extras.borders[xp].pieces[1].texture.width == 24)
     assert(not chat.point and not chat.editBox.point and not _G.ChatFrame1Tab.point)
     assert(ns.extras.borders[prompt].pieces[1].texture.shown and ns.extras.swings[swing].texture.shown)
     drawer.shown = false
@@ -602,45 +603,38 @@ function tests.drawers_chat_and_swing_art_uses_native_visibility()
     assert(not drawer.shown and prompt.shown)
     set.theme(5)
     assert(not ns.extras.borders[chat].pieces[1].texture.shown and not ns.extras.swings[swing].texture.shown)
-    assert(xp.BarFrameTexture.colour[1] == 1 and swing.Border.colour[1] == 1)
+    assert(xp.BarFrameTexture.colour[4] == 1 and swing.Border.colour[4] == 1)
 end
 
 function tests.compact_shell_survives_modifier_changes_and_defers_art_changes()
     local ns, set, _, _, game = load({}, true, nil, false, false, true)
-    local pair = ns.extras.shell
     local page = game.page
-    assert(pair[1].texture.shown and pair[2].texture.shown)
-    assert(ns.extras.shellFrame.strata == "BACKGROUND" and ns.extras.shellFrame.level == 0)
-    assert(pair[1].texture.point[2] == page.BottomCenteredAnchor and pair[1].texture.width == 146)
-    assert(pair[1].texture.point[4] == -69 and pair[2].texture.point[4] == 69)
-    assert(not next(ns.extras.nests))
     local top, right = page.TopCenteredAnchor.Bar, page.RightCenteredAnchor.Bar
-    top.shown, right.shown = true, false
-    game.combat = true
-    -- Simulate native modifier/override visibility changes in combat.
+    local pair = ns.extras.nests[top]
+    assert(pair.backing.strata == "BACKGROUND" and pair.backing.level == 0)
+    assert(pair[1].panel.point[2] == top and pair[2].panel.point[2] == top)
+    assert(ns.extras.nests[right][2].panel.point[2] == right)
+    game.combat, game.compact = true, false
     top.shown, right.shown = false, true
     ns.extras.watcher.OnUpdate(nil, 0.6)
-    assert(pair[1].texture.shown and pair[2].texture.shown and ns.extras.shell == pair)
+    assert(pair[1].background.shown and ns.extras.nests[right][1].background.shown)
     assert(not top.shown and right.shown and not right.point)
-    game.compact = false
-    ns.extras.watcher.OnUpdate(nil, 0.6)
-    assert(pair[1].texture.shown)
     game.combat = false
     ns.extras.watcher.OnUpdate(nil, 0.6)
-    assert(not pair[1].texture.shown)
+    assert(not pair[1].background.shown)
     game.compact = true
     ns.extras.watcher.OnUpdate(nil, 0.6)
-    assert(pair[2].texture.shown)
+    assert(pair[2].background.shown)
     set.theme(5)
-    assert(not pair[2].texture.shown)
+    assert(not pair[2].background.shown)
 end
 
 function tests.iron_shell_missing_preserves_native_buttons()
     local base = "Interface\\AddOns\\Wyrmwork\\Textures\\"
-    local ns, _, _, _, game = load({[base .. "forged-iron-diamond.tga"] = true},
+    local ns, _, _, _, game = load({[base .. "forged-suite-chat.tga"] = true},
         true, nil, false, false, true)
-    assert(not next(ns.extras.nests))
-    assert(not ns.extras.shell[1].texture.shown and game.page.BottomCenteredAnchor.Bar.shown)
+    local bar = game.page.BottomCenteredAnchor.Bar
+    assert(not ns.extras.nests[bar][1].background.shown and bar.shown)
 end
 
 function tests.potion_icon_resolves_before_combat_and_survives_last_item()
@@ -725,7 +719,11 @@ function tests.iron_textures_are_uncompressed_rgba_with_clear_native_windows()
         assert(opaque)
         return alpha
     end
-    local foundation = read("forged-iron-foundation", 1024, 128)
+    local foundation = read("forged-fitted-base", 1024, 128)
+    local rail = read("forged-fitted-xp", 1024, 64)
+    for x = 48, 975 do
+        for y = 10, 41 do assert(rail(x, y) == 0) end
+    end
     local diamond = read("forged-iron-diamond", 256, 256)
     local unit = read("forged-iron-unit", 512, 256)
     local map = read("forged-iron-map", 512, 512)
@@ -783,7 +781,7 @@ local function layoutFixture()
     local calls = {}
     local api = {
         GetLayouts = function() return raw end,
-        IsValidLayoutName = function(name) return name == "Wyrmwork Deck Steel" end,
+        IsValidLayoutName = function(name) return name == "Wyrmwork Deck Fit" end,
         SaveLayouts = function(payload) calls.save = payload end,
         OnLayoutAdded = function(index, activate, imported) calls.add = {index, activate, imported} end,
     }
@@ -800,15 +798,15 @@ function tests.deck_layout_is_a_detached_character_copy()
     assert(saved.activeLayout == 2 and #saved.layouts == 3)
     assert(saved.layouts[2] ~= active and saved.layouts[2].systems[1] ~= active.systems[1])
     local layout = saved.layouts[3]
-    assert(layout.layoutName == "Wyrmwork Deck Steel" and layout.layoutType == 2)
+    assert(layout.layoutName == "Wyrmwork Deck Fit" and layout.layoutType == 2)
     assert(calls.add[1] == 3 and calls.add[2] and calls.add[3])
     local sys = layout.systems
-    assert(sys[1].anchorInfo.offsetY == 76 and sys[1].settings[1].value == 1)
-    assert(sys[2].anchorInfo.offsetX == -88 and sys[3].anchorInfo.offsetX == 88)
+    assert(sys[1].anchorInfo.offsetY == 90 and sys[1].settings[1].value == 1)
+    assert(sys[2].anchorInfo.offsetX == -70 and sys[3].anchorInfo.offsetX == 70)
     assert(sys[2].anchorInfo.offsetY == 330 and sys[3].anchorInfo.offsetY == 330)
-    assert(sys[15].anchorInfo.offsetY == 8 and sys[16].anchorInfo.offsetY == 30)
+    assert(sys[15].anchorInfo.offsetY == 18 and sys[16].anchorInfo.offsetY == 49)
     assert(sys[15].settings[1].value == 8 and sys[16].settings[1].value == 8)
-    assert(sys[9].anchorInfo.offsetY == 51)
+    assert(sys[9].anchorInfo.offsetY == 57)
     assert(sys[14].anchorInfo.offsetX == -12 and sys[14].anchorInfo.point == "TOPRIGHT")
     assert(sys[4].settings[1].value == 1 and sys[4].anchorInfo.relativeTo == "CompactRaidFrameManager")
     assert(sys[6].anchorInfo.relativeTo == "PlayerFrame" and sys[6].anchorInfo.offsetY == -10)
@@ -834,7 +832,7 @@ end
 
 function tests.deck_layout_never_overwrites_own_or_other_layout()
     local ns, _, active, all, raw, calls = layoutFixture()
-    active.layoutName = "wyrmwork deck steel"
+    active.layoutName = "wyrmwork deck fit"
     assert(not ns:InstallDeckLayout() and not calls.save)
     active.layoutName = "My gamepad"
     active.interfaceStyle = 0
@@ -852,7 +850,7 @@ function tests.forge_layout_preserves_previous_wyrmwork_deck()
     assert(ns:InstallDeckLayout())
     assert(#all == 2 and raw.layouts[1] == active)
     assert(calls.save.layouts[2].layoutName == "Wyrmwork Deck")
-    assert(calls.save.layouts[3].layoutName == "Wyrmwork Deck Steel")
+    assert(calls.save.layouts[3].layoutName == "Wyrmwork Deck Fit")
 end
 
 function tests.deck_layout_keeps_native_viewers_when_wyrmwork_cooldowns_disabled()

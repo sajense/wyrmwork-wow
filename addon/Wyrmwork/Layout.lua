@@ -2,7 +2,7 @@
 -- Forever: Blizzard_EditMode/{Shared/EditModeManager.lua,Mainline/EditModePresetLayouts.lua},
 -- EditModeSettingDisplayInfo.lua and Blizzard_APIDocumentationGenerated/EditModeManagerDocumentation.lua.
 local _, WA = ...
-local NAME = "Wyrmwork Deck Steel"
+local NAME = "Wyrmwork Deck Fit"
 
 local function copy(value)
     if issecretvalue(value) then error("secret layout data") end
@@ -57,14 +57,14 @@ function WA:BuildDeckLayout(active)
     for _, system in ipairs(layout.systems) do
         local kind, index = system.system, system.systemIndex
         if kind == e.GamepadMainActionBar then
-            anchor(system, "BOTTOM", "UIParent", "BOTTOM", 0, 76)
+            anchor(system, "BOTTOM", "UIParent", "BOTTOM", 0, 90)
             setting(system, Enum.EditModeGamepadMainActionBarSetting.Compact, 1)
             found.bar = true
         elseif kind == e.UnitFrame and index == u.Player then
-            anchor(system, "BOTTOMRIGHT", "UIParent", "BOTTOM", -88, 330)
+            anchor(system, "BOTTOMRIGHT", "UIParent", "BOTTOM", -70, 330)
             found.player = true
         elseif kind == e.UnitFrame and index == u.Target then
-            anchor(system, "BOTTOMLEFT", "UIParent", "BOTTOM", 88, 330)
+            anchor(system, "BOTTOMLEFT", "UIParent", "BOTTOM", 70, 330)
             found.target = true
         elseif kind == e.UnitFrame and (index == u.Party or index == u.Raid) then
             group(system, index == u.Party)
@@ -86,7 +86,7 @@ function WA:BuildDeckLayout(active)
             anchor(system, "TOPRIGHT", "UIParent", "TOPRIGHT", -12, 0)
             found.minimap = true
         elseif kind == e.ChatFrame then
-            anchor(system, "BOTTOMLEFT", "UIParent", "BOTTOMLEFT", 34, 51)
+            anchor(system, "BOTTOMLEFT", "UIParent", "BOTTOMLEFT", 31, 57)
             local c = Enum.EditModeChatFrameSetting
             setting(system, c.WidthHundreds, 2)
             setting(system, c.WidthTensAndOnes, 50)
@@ -97,7 +97,7 @@ function WA:BuildDeckLayout(active)
             local bars = Enum.EditModeStatusTrackingBarSystemIndices
             if index == bars.StatusTrackingBar1 or index == bars.StatusTrackingBar2 then
                 local primary = index == bars.StatusTrackingBar1
-                anchor(system, "BOTTOM", "StatusTrackingBarManager", "BOTTOM", 0, primary and 8 or 30)
+                anchor(system, "BOTTOM", "StatusTrackingBarManager", "BOTTOM", 0, primary and 18 or 49)
                 setting(system, Enum.EditModeStatusTrackingBarSetting.Size, 8)
                 found[primary and "xp" or "secondary"] = true
             end
@@ -180,7 +180,7 @@ function WA:InstallDeckLayout()
         return self:PrepareDeckLayout(manager, C_EditMode.GetLayouts(), constants.EditModeMaxLayoutsPerType)
     end)
     if not ok then
-        message("Layout not created. Use the gamepad layout and check for a free Wyrmwork Deck Steel layout slot.")
+        message("Layout not created. Use the gamepad layout and check for a free Wyrmwork Deck Fit layout slot.")
         return false
     end
     -- Explicit settings-button input only; no automatic save/retry on login.
@@ -189,9 +189,9 @@ function WA:InstallDeckLayout()
         return false
     end
     if not pcall(function() C_EditMode.OnLayoutAdded(index, true, true) end) then
-        message("Check Edit Mode for Wyrmwork Deck Steel; select it manually if it was saved.")
+        message("Check Edit Mode for Wyrmwork Deck Fit; select it manually if it was saved.")
         return false
     end
-    message("Wyrmwork Deck Steel requested. Check Edit Mode; your previous layout remains available.")
+    message("Wyrmwork Deck Fit requested. Check Edit Mode; your previous layout remains available.")
     return true
 end
