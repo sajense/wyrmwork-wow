@@ -6,7 +6,18 @@ src=artwork/source/forged-originals
 dest=addon/Wyrmwork/Textures
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-tga() { convert "$1" -alpha on -depth 8 -type TrueColorAlpha -compress none "$dest/$2.tga"; }
+tga() {
+    # Baked grading of original masters: retain alpha and amber chroma while
+    # reducing bright steel peaks. No client-side vertex tint dependencies.
+    local grade=1
+    case "$2" in
+      forged-dragon|forged-unit) grade=0.73 ;;
+      forged-cradle|forged-map) grade=0.88 ;;
+      forged-row|forged-border|forged-group) grade=0.90 ;;
+    esac
+    convert "$1" -alpha on -channel RGB -evaluate multiply "$grade" +channel \
+        -depth 8 -type TrueColorAlpha -compress none "$dest/$2.tga"
+}
 pad() { convert "$1" -background none -gravity northwest -extent "$2" "$3"; }
 
 # Dragon and low base use bounded, aspect-preserving cutouts.
@@ -55,5 +66,11 @@ tga "$tmp/group-pad.png" forged-group
 # Single original shallow controller nest. Native bars supply all eight buttons.
 # Its 256x192 used area matches the native collapsed/expanded group footprint.
 convert "$src/nest.png" -trim +repage -resize 256x192! "$tmp/nest.png"
-pad "$tmp/nest.png" 256x256 "$tmp/nest-pad.png"
+# Keep native focus lighting visible through the interior; only the outer
+# steel and amber edging is opaque in the BACKGROUND layer.
+convert -size 256x192 xc:none -fill 'rgba(255,255,255,0.65)' \
+    -draw 'polygon 128,25 175,62 225,74 246,96 225,118 175,130 128,167 81,130 31,118 10,96 31,74 81,62' \
+    -blur 0x4 "$tmp/nest-mask.png"
+convert "$tmp/nest.png" "$tmp/nest-mask.png" -compose DstOut -composite "$tmp/nest-open.png"
+pad "$tmp/nest-open.png" 256x256 "$tmp/nest-pad.png"
 tga "$tmp/nest-pad.png" forged-nest

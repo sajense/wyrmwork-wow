@@ -58,6 +58,11 @@ function WA:BuildOptions()
     checkbox("cooldowns", "Show cooldown list", "Shows active cooldowns with their names and time remaining.")
     checkbox("cooldownRight", "Place list on the right", "The left side is the default.")
 
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Deck layout"))
+    layout:AddInitializer(CreateSettingsButtonInitializer("", "Create Wyrmwork Deck layout",
+        function() WA:InstallDeckLayout() end,
+        "Creates a separate character Edit Mode layout. Your current layout stays available.", true))
+
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Testing"))
     layout:AddInitializer(CreateSettingsButtonInitializer("", "Check the art",
         function() WA:Report() end, "Lists artwork and frame dimensions in chat.", true))

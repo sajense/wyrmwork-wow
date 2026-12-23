@@ -170,7 +170,7 @@ local function load(missing, withBar, saved, startInCombat, noHUD, withOriginal)
         RegisterAddOnCategory = function() end,
     }
     local ns = {}
-    for _, file in ipairs({ "Core", "Art", "HUD", "Extras", "Cooldowns", "Options" }) do
+    for _, file in ipairs({ "Core", "Art", "HUD", "Extras", "Layout", "Cooldowns", "Options" }) do
         assert(loadfile("addon/Wyrmwork/" .. file .. ".lua"))(ADDON, ns)
     end
     handler(nil, "ADDON_LOADED", ADDON)
@@ -569,7 +569,7 @@ function tests.drawers_chat_and_swing_art_uses_native_visibility()
     ns:Apply()
     assert(ns.extras.borders[xp].complete and not xp.point)
     assert(#ns.extras.borders[chat].pieces == 8 and ns.extras.borders[drawer].complete)
-    assert(ns.extras.borders[chat].pieces[1].texture.point[4] == -4)
+    assert(ns.extras.borders[chat].pieces[1].texture.point[4] == -7)
     assert(ns.extras.borders[_G.ChatFrame1Tab].complete and ns.extras.borders[chat.editBox].complete)
     assert(not chat.point and not chat.editBox.point and not _G.ChatFrame1Tab.point)
     assert(ns.extras.borders[prompt].pieces[1].texture.shown and ns.extras.swings[swing].texture.shown)
@@ -611,12 +611,170 @@ function tests.nest_asset_missing_keeps_native_buttons_and_existing_forge()
     assert(bar.shown and ns.plate.forgedLeft.texture.shown)
 end
 
-function tests.original_steel_is_darker_without_changing_native_semantics()
+function tests.baked_steel_is_not_double_tinted_and_dragons_are_smaller()
     local ns = load({}, true, nil, false, false, true)
-    assert(ns.plate.forgedLeft.texture.colour[1] < 0.7)
-    assert(ns.hud.playerOriginal.texture.colour[1] < 0.7)
-    assert(ns.hud.mapOriginal.texture.colour[1] < 0.8)
+    assert(ns.plate.forgedLeft.texture.colour[1] == 1)
+    assert(ns.plate.forgedLeft.texture.width < 125)
+    assert(ns.hud.playerOriginal.texture.colour[1] == 1)
+    assert(ns.hud.mapOriginal.texture.colour[1] == 1)
     assert(ns.hud.player.width == 232 and ns.hud.map.width == 198)
+end
+
+-- Real Forever enum names and raw settings, but isolated mock layouts.
+local function layoutFixture()
+    local ns, _, _, _, game = load({}, true, nil, false, false, true)
+    local E = _G.Enum
+    E.EditModeLayoutType = {Preset = 0, Account = 1, Character = 2}
+    E.InputDeviceInterfaceType = {Gamepad = 1, Mkb = 0}
+    E.EditModeSystem = {GamepadMainActionBar = 30, UnitFrame = 3, SwingTimer = 29,
+        ChatFrame = 8, CooldownViewer = 20}
+    E.EditModeUnitFrameSystemIndices = {Player = 1, Target = 2, Party = 4, Raid = 5}
+    E.EditModeUnitFrameSetting = {UseRaidStylePartyFrames = 4, UseHorizontalGroups = 6,
+        FrameWidth = 10, FrameHeight = 11, RaidGroupDisplayType = 13}
+    E.RaidGroupDisplayType = {SeparateGroupsVertical = 0}
+    E.EditModeSwingTimerSetting = {Scale = 0, Width = 3, Height = 4, Visibility = 2,
+        ShowBarTitle = 5, ShowTime = 6}
+    E.EditModeSwingTimerSystemIndices = {MainHand = 1, OffHand = 2, Ranged = 3}
+    E.EditModeSwingTimerVisibility = {InCombat = 1}
+    E.EditModeGamepadMainActionBarSetting = {Compact = 0}
+    E.EditModeChatFrameSetting = {WidthHundreds = 0, WidthTensAndOnes = 1,
+        HeightHundreds = 2, HeightTensAndOnes = 3}
+    E.EditModeCooldownViewerSystemIndices = {Essential = 1, Utility = 2, BuffIcon = 3, BuffBar = 4}
+    E.EditModeCooldownViewerSetting = {VisibleSetting = 6}
+    E.CooldownViewerVisibleSetting = {Hidden = 2}
+    local function system(kind, index, keys)
+        local entry = {system = kind, systemIndex = index, settings = {},
+            anchorInfo = {point = "CENTER", relativeTo = "UIParent", relativePoint = "CENTER",
+                offsetX = 0, offsetY = 0}, isInDefaultPosition = true}
+        for _, k in ipairs(keys or {}) do table.insert(entry.settings, {setting = k, value = 0}) end
+        return entry
+    end
+    local active = {layoutName = "My gamepad", layoutType = 1, interfaceStyle = 1,
+        systems = {system(30,nil,{0}), system(3,1), system(3,2),
+            system(3,4,{4,6,10,11}), system(3,5,{10,11,13}),
+            system(29,1,{0,2,3,4,5,6}), system(29,2,{0,2,3,4,5,6}), system(29,3,{0,2,3,4,5,6}),
+            system(8,nil,{0,1,2,3}), system(20,1,{6}), system(20,2,{6}), system(20,3,{6}),
+            system(20,4,{6})}}
+    local preset = {layoutName = "Preset", layoutType = 0, interfaceStyle = 1, systems = {}}
+    local all = {preset, active}
+    local raw = {layouts = {active}, activeLayout = 2}
+    local manager = {GetLayouts = function() return all end, GetActiveLayoutInfo = function() return active end,
+        HasActiveChanges = function() return false end, IsShown = function() return false end}
+    local calls = {}
+    local api = {
+        GetLayouts = function() return raw end,
+        IsValidLayoutName = function(name) return name == "Wyrmwork Deck" end,
+        SaveLayouts = function(payload) calls.save = payload end,
+        OnLayoutAdded = function(index, activate, imported) calls.add = {index, activate, imported} end,
+    }
+    _G.EditModeManagerFrame, _G.C_EditMode = manager, api
+    _G.Constants = {EditModeConsts = {EditModeMaxLayoutsPerType = 5}}
+    return ns, game, active, all, raw, calls, manager, api
+end
+
+function tests.deck_layout_is_a_detached_character_copy()
+    local ns, _, active, all, raw, calls = layoutFixture()
+    assert(ns:InstallDeckLayout())
+    assert(#all == 2 and #raw.layouts == 1 and active.layoutName == "My gamepad")
+    local saved = calls.save
+    assert(saved.activeLayout == 2 and #saved.layouts == 3)
+    assert(saved.layouts[2] ~= active and saved.layouts[2].systems[1] ~= active.systems[1])
+    local layout = saved.layouts[3]
+    assert(layout.layoutName == "Wyrmwork Deck" and layout.layoutType == 2)
+    assert(calls.add[1] == 3 and calls.add[2] and calls.add[3])
+    local sys = layout.systems
+    assert(sys[1].anchorInfo.offsetY == 68 and sys[1].settings[1].value == 1)
+    assert(sys[2].anchorInfo.offsetX == -170 and sys[3].anchorInfo.offsetX == 170)
+    assert(sys[4].settings[1].value == 1 and sys[4].anchorInfo.relativeTo == "CompactRaidFrameManager")
+    assert(sys[6].anchorInfo.relativeTo == "PlayerFrame" and sys[6].anchorInfo.offsetY == -8)
+    assert(sys[8].anchorInfo.offsetY == -48 and sys[8].settings[2].value == 1)
+    assert(sys[9].settings[1].value == 2 and sys[9].settings[2].value == 50)
+    assert(sys[10].settings[1].value == 2 and sys[11].settings[1].value == 2)
+    assert(sys[12].settings[1].value == 0 and sys[13].settings[1].value == 0)
+    assert(active.systems[1].anchorInfo.point == "CENTER" and active.systems[1].settings[1].value == 0)
+end
+
+function tests.deck_layout_fails_closed_in_combat_or_with_incomplete_layout()
+    local ns, game, active, _, _, calls, manager = layoutFixture()
+    game.combat = true
+    assert(not ns:InstallDeckLayout() and not calls.save)
+    game.combat = false
+    manager.HasActiveChanges = function() return true end
+    assert(not ns:InstallDeckLayout() and not calls.save)
+    manager.HasActiveChanges = function() return false end
+    active.systems[1].settings = {}
+    assert(not ns:InstallDeckLayout() and not calls.save)
+end
+
+function tests.deck_layout_never_overwrites_own_or_other_layout()
+    local ns, _, active, all, raw, calls = layoutFixture()
+    active.layoutName = "wyrmwork deck"
+    assert(not ns:InstallDeckLayout() and not calls.save)
+    active.layoutName = "My gamepad"
+    active.interfaceStyle = 0
+    assert(not ns:InstallDeckLayout() and not calls.save)
+    active.interfaceStyle = 1
+    all[3] = {layoutName = "Unrelated layout", layoutType = 2, interfaceStyle = 1, systems = {}}
+    raw.layouts[2] = all[3]
+    _G.Constants.EditModeConsts.EditModeMaxLayoutsPerType = 1
+    assert(not ns:InstallDeckLayout() and not calls.save)
+end
+
+function tests.deck_layout_keeps_native_viewers_when_wyrmwork_cooldowns_disabled()
+    local ns, _, active = layoutFixture()
+    ns.db.cooldowns = false
+    local layout = ns:BuildDeckLayout(active)
+    assert(layout.systems[10].settings[1].value == 0)
+    assert(layout.systems[11].settings[1].value == 0)
+end
+
+function tests.deck_layout_save_failure_does_not_activate()
+    local ns, _, _, _, _, calls, _, api = layoutFixture()
+    api.SaveLayouts = function() error("declined") end
+    assert(not ns:InstallDeckLayout() and not calls.add)
+end
+
+function tests.cooldown_position_reserves_visible_drawer()
+    local ns, _, _, _, game = load({}, true, nil, false, false, true)
+    local drawer = game.widget()
+    drawer.x, drawer.y, drawer.width, drawer.height = 7, 520, 200, 140
+    _G.CompactRaidFrameManager = {displayFrame = drawer}
+    ns.extras.watcher.OnUpdate(nil, 0.6)
+    assert(ns.Cooldowns.list.point[5] == -290)
+    drawer.shown = false
+    ns.extras.watcher.OnUpdate(nil, 0.6)
+    assert(ns.Cooldowns.list.point[5] == -26)
+end
+
+function tests.deck_layout_refuses_secret_or_out_of_sync_snapshots()
+    local ns, game, active, _, raw, calls = layoutFixture()
+    raw.activeLayout = game.secret
+    assert(not ns:InstallDeckLayout() and not calls.save)
+    raw.activeLayout = 2
+    raw.layouts = {}
+    assert(not ns:InstallDeckLayout() and not calls.save)
+    raw.layouts = {active}
+    active.systems[1].settings[1].value = game.secret
+    assert(not ns:InstallDeckLayout() and not calls.save)
+end
+
+function tests.raid_roster_clearance_ignores_non_raid_and_offscreen_units()
+    local ns, _, _, _, game = load({}, true, nil, false, false, true)
+    local raid, nonRaid, offside = game.widget(), game.widget(), game.widget()
+    raid.healthBar, raid.selectionHighlight, raid.groupType = {}, {}, 1
+    raid.x, raid.y, raid.width, raid.height = 40, 570, 72, 36
+    nonRaid.x, nonRaid.y, nonRaid.width, nonRaid.height, nonRaid.groupType = 40, 450, 72, 36, 0
+    offside.x, offside.y, offside.width, offside.height, offside.groupType = 600, 450, 72, 36, 1
+    _G.CompactRaidFrameContainer = {ApplyToFrames = function(_, kind, cb)
+        assert(kind == "normal")
+        cb(raid)
+        cb(nonRaid)
+        cb(offside)
+    end}
+    ns.extras.watcher.OnUpdate(nil, 0.6)
+    assert(ns.extras.units[raid].texture.shown and not ns.extras.units[nonRaid])
+    assert(ns.Cooldowns.list.point[5] == -240)
+    assert(not raid.point and not nonRaid.point)
 end
 
 local failed = 0

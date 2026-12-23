@@ -307,3 +307,25 @@ def test_list_targets_reuses_given_roots(tmp_path):
     assert core.list_targets(str(tmp_path), core.Settings(), roots=[]) == []
     roots = core.find_wow_roots(str(tmp_path))
     assert len(core.list_targets(str(tmp_path), core.Settings(), roots=roots)) == 1
+
+
+def test_layout_module_and_forged_art_survive_upgrade(tmp_path):
+    make_wow(tmp_path)
+    target = core.list_targets(str(tmp_path), core.Settings())[0]["path"]
+    saved = tmp_path.joinpath(target).parent.parent / "WTF" / "Account" / "123" / "SavedVariables" / "Wyrmwork.lua"
+    saved.parent.mkdir(parents=True)
+    saved.write_text("WyrmworkDB = { theme = 1 }")
+    initial = fake_fetch(make_zip("0.7.0"))
+    release = core.fetch_latest_release("x/y", fetch=initial)
+    core.download_and_install(release, [target], str(tmp_path / "tmp"), fetch=initial)
+    texture = b"\x00\x02\xff\xa5" * 64
+    updated = fake_fetch(make_zip("0.8.0", {
+        "Wyrmwork/Layout.lua": b"-- native layout installer",
+        "Wyrmwork/Textures/forged-nest.tga": texture,
+    }))
+    core.download_and_install(dict(release, version="0.8.0"), [target], str(tmp_path / "tmp"), fetch=updated)
+    with open(os.path.join(target, "Wyrmwork", "Layout.lua"), "rb") as f:
+        assert f.read() == b"-- native layout installer"
+    with open(os.path.join(target, "Wyrmwork", "Textures", "forged-nest.tga"), "rb") as f:
+        assert f.read() == texture
+    assert saved.read_text() == "WyrmworkDB = { theme = 1 }"

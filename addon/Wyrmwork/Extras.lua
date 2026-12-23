@@ -44,7 +44,8 @@ end
 -- Use a thin original edge with a completely transparent interior.
 local function makeUnit(frame)
     local trim = WA:NewOriginal(frame, "forged-group", "BORDER", 0, 144 / 256, 72 / 128, 1)
-    trim.texture:SetAllPoints(frame)
+    trim.texture:SetPoint("TOPLEFT", frame, "TOPLEFT", -2, 2)
+    trim.texture:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 2, -2)
     return trim
 end
 
@@ -97,7 +98,7 @@ local function makeNests(bar)
     local pair = {}
     for i = 1, 2 do
         local left = i == 1
-        local asset = WA:NewOriginal(bar, "forged-nest", "BACKGROUND", 0, 1, 192 / 256, -2)
+        local asset = WA:NewOriginal(bar, "forged-nest", "BACKGROUND", 0, 1, 192 / 256, 1)
         local tex = asset.texture
         tex:SetPoint("TOPLEFT", bar, left and "TOPLEFT" or "TOP", left and -10 or 1, 9)
         tex:SetPoint("BOTTOMRIGHT", bar, left and "BOTTOM" or "BOTTOMRIGHT", left and -1 or 10, -9)
@@ -181,7 +182,7 @@ function WA:RefreshExtras()
         local chat = _G["ChatFrame" .. i]
         if chat then
             -- Give native text breathing room; the native tabs and input preserve focus.
-            addBorder(extras, chat, "BORDER", 10, 0.72, 4)
+            addBorder(extras, chat, "BORDER", 10, 0.78, 7)
             addBorder(extras, _G["ChatFrame" .. i .. "Tab"], "BACKGROUND", 6)
             addBorder(extras, chat.editBox, "BACKGROUND", 6, 0.72)
         end
@@ -195,7 +196,7 @@ function WA:RefreshExtras()
     end
     local manager = _G.CompactRaidFrameManager
     if manager then
-        addBorder(extras, manager.displayFrame, "BORDER", 12, 0.76)
+        addBorder(extras, manager.displayFrame, "BORDER", 12, 0.84, 3)
         addBorder(extras, manager.GamepadInputIcon, "BACKGROUND", 5)
     end
     for _, key in ipairs({"SwingTimerMainHandFrame", "SwingTimerOffHandFrame", "SwingTimerRangedFrame"}) do
@@ -224,13 +225,16 @@ function WA:GroupCooldownSpace(left, width)
     local height = UIParent:GetHeight()
     if not number(height) or height <= 0 then return end
     local top, bottom = 26, height * 0.50
-    forEachUnit(function(frame)
+    local function reserve(frame)
         local x, y, w, h = bounds(frame)
         if x and x < left + width and x + w > left then
             local fromTop = height - (y + h)
             if fromTop < bottom then top = math.max(top, height - y + 10) end
         end
-    end)
+    end
+    forEachUnit(reserve)
+    local manager = _G.CompactRaidFrameManager
+    if manager then reserve(manager.displayFrame) end
     return top, math.max(0, bottom - top)
 end
 
@@ -239,10 +243,16 @@ function WA:ReportExtras()
     local extras = self.extras
     if not extras then return end
     local count = 0
-    for _, pair in pairs(extras.nests) do
-        if pair[1].texture:IsShown() then count = count + 1 end
+    for bar, pair in pairs(extras.nests) do
+        if visible(bar) and pair[1].texture:IsShown() then count = count + 1 end
     end
     print(("|cffc79c6eWyrmwork|r compact surrounds: %d bars"):format(count))
+    local function viewerState(frame)
+        if not frame then return "not found" end
+        return visible(frame) and "visible" or "hidden"
+    end
+    print(("|cffc79c6eWyrmwork|r native cooldown viewers: essential %s, utility %s"):format(
+        viewerState(_G.EssentialCooldownViewer), viewerState(_G.UtilityCooldownViewer)))
     local cooldowns = self.Cooldowns
     print(("|cffc79c6eWyrmwork|r cooldown list: %s, %d active, %d available rows"):format(
         self.db.cooldowns and "enabled" or "hidden", #cooldowns.running,

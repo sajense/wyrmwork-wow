@@ -117,15 +117,9 @@ end
 -- Original full-colour Iron Wyrm artwork. Other presets retain their existing art.
 function WA:NewOriginal(parent, file, layer, left, right, bottom, sublevel)
     local texture = parent:CreateTexture(nil, layer, nil, sublevel)
-    -- Tone down bright reflections seen on the Deck. The full-colour masters remain intact.
-    if file == "forged-dragon" or file == "forged-unit" then
-        texture:SetVertexColor(0.66, 0.63, 0.59)
-    elseif file == "forged-map" or file == "forged-cradle" then
-        texture:SetVertexColor(0.76, 0.70, 0.64)
-    elseif file ~= "forged-nest" then
-        texture:SetVertexColor(0.82, 0.76, 0.69)
-    end
+    -- RGB grading is baked into the texture; the game receives exactly that colour.
     local asset = { texture = texture, loaded = texture:SetTexture(FILES .. file .. ".tga") }
+    texture:SetVertexColor(1, 1, 1)
     texture:SetTexCoord(left, right, 0, bottom)
     texture:Hide()
     return asset
@@ -314,10 +308,10 @@ local function applyPlate(plate, anchor, db)
             showPiece(piece, theme, false)
         end
     end
-    local width = CAP_WIDTH * db.gryphonSize / 100
+    local width = CAP_WIDTH * db.gryphonSize / 100 * 0.86
     local height = width * 152 / 308
     local inset = DRAGON_OVERLAP * db.gryphonSize / 100 - db.gryphonGap
-    local rise = -8 + db.gryphonHeight
+    local rise = -5 + db.gryphonHeight
     WA:PlaceOriginal(plate.forgedLeft, width, height, "BOTTOMRIGHT", plate, "BOTTOMLEFT", inset, rise)
     WA:PlaceOriginal(plate.forgedRight, width, height, "BOTTOMLEFT", plate, "BOTTOMRIGHT", -inset, rise)
     local length = db.plateWidth + (db.gryphons and 2 * (width - inset + LEDGE_MARGIN) or 0)
