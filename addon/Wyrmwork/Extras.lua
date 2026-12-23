@@ -1,0 +1,172 @@
+-- Original borders for native Forever compact units, chat, raid manager and swing timers.
+-- Only our own textures change; never mutate a native frame, its fields or bindings.
+local _, WA = ...
+
+local function visible(frame)
+    if not frame then return false end
+    local shown = frame:IsVisible()
+    return not issecretvalue(shown) and shown
+end
+
+local function number(value)
+    return not issecretvalue(value) and type(value) == "number"
+end
+
+-- All coordinates converted to UIParent logical units. Only called out of combat.
+local function bounds(frame)
+    if not visible(frame) then return end
+    local x, y, w, h = frame:GetRect()
+    local scale, parentScale = frame:GetEffectiveScale(), UIParent:GetEffectiveScale()
+    if not (number(x) and number(y) and number(w) and number(h) and number(scale)
+        and number(parentScale) and parentScale > 0) then return end
+    local ratio = scale / parentScale
+    return x * ratio, y * ratio, w * ratio, h * ratio
+end
+
+-- Source: CompactRaidGroupTemplate, CompactPartyFrameTemplate, raid container ApplyToFrames.
+-- The compact party contains the player as well; native pets and all selection stay intact.
+local function forEachUnit(callback)
+    local party = _G.CompactPartyFrame
+    if party then
+        for _, frame in ipairs(party.memberUnitFrames or {}) do callback(frame) end
+    end
+    local raid = _G.CompactRaidFrameContainer
+    local types = _G.CompactRaidGroupTypeEnum
+    if raid and types and raid.ApplyToFrames then
+        raid:ApplyToFrames("normal", function(frame)
+            if frame and not issecretvalue(frame.groupType) and frame.groupType == types.Raid then
+                callback(frame)
+            end
+        end)
+    end
+end
+
+-- Use a thin original edge with a completely transparent interior.
+local function makeUnit(frame)
+    local trim = WA:NewOriginal(frame, "forged-group", "BORDER", 0, 144 / 256, 72 / 128, 1)
+    trim.texture:SetAllPoints(frame)
+    return trim
+end
+
+-- Nine-slice atlas: corners stay square; only the straight middle of each edge stretches.
+-- The native background, input glyph, controls, text and focus remain above this art.
+local function makeBorder(frame, layer, corner)
+    local pieces, complete = {}, true
+    local c = 30 / 256
+    local function piece(l, r, t, b)
+        local asset = WA:NewOriginal(frame, "forged-border", layer, l, r, b, 1)
+        asset.texture:SetTexCoord(l, r, t, b)
+        table.insert(pieces, asset)
+        complete = complete and not not asset.loaded
+        return asset.texture
+    end
+    local tl, tr = piece(0, c, 0, c), piece(1-c, 1, 0, c)
+    local bl, br = piece(0, c, 1-c, 1), piece(1-c, 1, 1-c, 1)
+    for _, tex in ipairs({tl, tr, bl, br}) do tex:SetSize(corner, corner) end
+    tl:SetPoint("TOPLEFT", frame, "TOPLEFT")
+    tr:SetPoint("TOPRIGHT", frame, "TOPRIGHT")
+    bl:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT")
+    br:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT")
+    local top, bottom = piece(c, 1-c, 0, c), piece(c, 1-c, 1-c, 1)
+    top:SetPoint("TOPLEFT", tl, "TOPRIGHT")
+    top:SetPoint("BOTTOMRIGHT", tr, "BOTTOMLEFT")
+    bottom:SetPoint("TOPLEFT", bl, "TOPRIGHT")
+    bottom:SetPoint("BOTTOMRIGHT", br, "BOTTOMLEFT")
+    local left, right = piece(0, c, c, 1-c), piece(1-c, 1, c, 1-c)
+    left:SetPoint("TOPLEFT", tl, "BOTTOMLEFT")
+    left:SetPoint("BOTTOMRIGHT", bl, "TOPRIGHT")
+    right:SetPoint("TOPLEFT", tr, "BOTTOMLEFT")
+    right:SetPoint("BOTTOMRIGHT", br, "TOPRIGHT")
+    return { pieces = pieces, complete = complete }
+end
+
+local function showBorder(border, enabled)
+    for _, piece in ipairs(border.pieces) do WA:ShowOriginal(piece, enabled and border.complete) end
+    if border.background then
+        local active = enabled and border.complete and WA:GetTheme() == WA.THEMES[1]
+        border.background:SetShown(not not active)
+    end
+end
+
+function WA:CreateExtras()
+    self.extras = { units = {}, borders = {}, swings = {} }
+    -- Native groups are pooled and may only be created on joining a group. Poll
+    -- our own frame, out of combat, to discover newly created native buttons.
+    local watcher = CreateFrame("Frame")
+    local elapsed = 0
+    watcher:SetScript("OnUpdate", function(_, dt)
+        elapsed = elapsed + dt
+        if elapsed < 0.5 then return end
+        elapsed = 0
+        if InCombatLockdown() then return end
+        WA:RefreshExtras()
+        if WA.Cooldowns.list then WA.Cooldowns:RefreshPosition() end
+    end)
+    self.extras.watcher = watcher
+end
+
+local function addBorder(extras, frame, layer, size, alpha)
+    if frame and not extras.borders[frame] then
+        local border = makeBorder(frame, layer, size)
+        extras.borders[frame] = border
+        if alpha then
+            border.background = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+            border.background:SetAllPoints(frame)
+            border.background:SetColorTexture(0.055, 0.045, 0.038, alpha)
+        end
+        showBorder(border, true)
+    end
+end
+
+function WA:RefreshExtras()
+    if InCombatLockdown() or not self.extras then return end
+    local extras = self.extras
+    forEachUnit(function(frame)
+        if frame and frame.healthBar and frame.selectionHighlight and not extras.units[frame] then
+            local trim = makeUnit(frame)
+            extras.units[frame] = trim
+            self:ShowOriginal(trim, true)
+        end
+    end)
+    -- Native chat windows retain tabs, input, scroll and visibility.
+    for i = 1, 10 do addBorder(extras, _G["ChatFrame" .. i], "BORDER", 10, 0.62) end
+    local manager = _G.CompactRaidFrameManager
+    if manager then
+        addBorder(extras, manager.displayFrame, "BORDER", 12, 0.76)
+        addBorder(extras, manager.GamepadInputIcon, "BACKGROUND", 5)
+    end
+    for _, key in ipairs({"SwingTimerMainHandFrame", "SwingTimerOffHandFrame", "SwingTimerRangedFrame"}) do
+        local frame = _G[key]
+        if frame and not extras.swings[frame] then
+            local trim = self:NewOriginal(frame, "forged-row", "BORDER", 0, 384 / 512, 52 / 64, 1)
+            trim.texture:SetAllPoints(frame)
+            extras.swings[frame] = trim
+            self:ShowOriginal(trim, true)
+        end
+    end
+end
+
+function WA:ApplyExtras()
+    if InCombatLockdown() or not self.extras then return end
+    self:RefreshExtras()
+    for _, trim in pairs(self.extras.units) do self:ShowOriginal(trim, true) end
+    for _, trim in pairs(self.extras.swings) do self:ShowOriginal(trim, true) end
+    for _, border in pairs(self.extras.borders) do showBorder(border, true) end
+end
+
+-- Keep cooldowns below actual visible top-left group frames, not the manager drawer.
+-- Respect the native Edit Mode placement and reserve the lower half for player/chat.
+function WA:GroupCooldownSpace(left, width)
+    if InCombatLockdown() then return end
+    local height = UIParent:GetHeight()
+    if not number(height) or height <= 0 then return end
+    local top, bottom = 26, height * 0.50
+    forEachUnit(function(frame)
+        local x, y, w, h = bounds(frame)
+        if x and x < left + width and x + w > left then
+            local fromTop = height - (y + h)
+            if fromTop < bottom then top = math.max(top, height - y + 10) end
+        end
+    end)
+    return top, math.max(0, bottom - top)
+end

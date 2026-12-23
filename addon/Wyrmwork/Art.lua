@@ -114,6 +114,29 @@ local function placePiece(piece, width, height, ...)
     end
 end
 
+-- Original full-colour Iron Wyrm artwork. Other presets retain their existing art.
+function WA:NewOriginal(parent, file, layer, left, right, bottom, sublevel)
+    local texture = parent:CreateTexture(nil, layer, nil, sublevel)
+    local asset = { texture = texture, loaded = texture:SetTexture(FILES .. file .. ".tga") }
+    texture:SetTexCoord(left, right, 0, bottom)
+    texture:Hide()
+    return asset
+end
+
+function WA:ShowOriginal(asset, shown, opacity)
+    if not asset then return false end
+    local active = not not (shown and asset.loaded and self:GetTheme() == self.THEMES[1])
+    asset.texture:SetShown(active)
+    asset.texture:SetAlpha(opacity or 1)
+    return active
+end
+
+function WA:PlaceOriginal(asset, width, height, ...)
+    asset.texture:SetSize(width, height)
+    asset.texture:ClearAllPoints()
+    asset.texture:SetPoint(...)
+end
+
 -- Shared implementation for our display-only two-layer textures.
 function WA:GetTheme()
     return WA.THEMES[math.floor(self.db.theme + 0.5)] or WA.THEMES[1]
@@ -173,6 +196,7 @@ function WA:Report()
         print(("|cffc79c6eWyrmwork|r crossbar: dragons %s, ledge %s, fade %s"):format(
             state(plate.dragonLeft.steel), state(plate.ledgeMiddle.steel), state(plate.fade)))
         print("|cffc79c6eWyrmwork|r housing: " .. state(plate.housingLeft.steel))
+        print("|cffc79c6eWyrmwork|r original cradle: " .. state(plate.forgedCradle.texture))
         print(("|cffc79c6eWyrmwork|r legacy: caps %s, stone %s, metal %s, bronze %s"):format(
             state(plate.left), state(plate.stone), state(plate.metal), state(plate.bronze)))
     end
@@ -213,6 +237,9 @@ function WA:Create()
         plate.ledgeMiddle = newPiece(plate, "crossbar-ledge", "ARTWORK", LEDGE_U, 1 - LEDGE_U, LEDGE_V)
         plate.ledgeRight = newPiece(plate, "crossbar-ledge", "ARTWORK", 1 - LEDGE_U, 1, LEDGE_V)
         plate.hasLedge = plate.ledgeLeft.loaded and plate.ledgeMiddle.loaded and plate.ledgeRight.loaded
+        plate.forgedLeft = self:NewOriginal(plate, "forged-dragon", "OVERLAY", 0, 308 / 512, 152 / 256, 1)
+        plate.forgedRight = self:NewOriginal(plate, "forged-dragon", "OVERLAY", 308 / 512, 0, 152 / 256, 1)
+        plate.forgedCradle = self:NewOriginal(plate, "forged-cradle", "ARTWORK", 0, 1, 102 / 128, 1)
         self.plate = plate
     end
 
@@ -225,6 +252,7 @@ function WA:Create()
         self.portrait = container.PlayerPortrait
     end
     self:CreateHUD()
+    self:CreateExtras()
 end
 
 -- Our dragons on a steel ledge. The ledge reaches under both dragons.
@@ -256,7 +284,9 @@ local function applyPlate(plate, anchor, db)
     plate:SetPoint("CENTER", anchor, "CENTER", 0, db.plateOffset)
     local theme = WA:GetTheme()
     local blizzard = theme.steel == nil
-    local housing = not blizzard and db.housing and plate.hasHousing
+    local forged = theme == WA.THEMES[1] and plate.forgedLeft.loaded and plate.forgedRight.loaded
+        and plate.forgedCradle.loaded
+    local housing = not forged and not blizzard and db.housing and plate.hasHousing
     showPiece(plate.housingLeft, theme, housing)
     showPiece(plate.housingRight, theme, housing)
     placePiece(plate.housingLeft, db.plateWidth / 2, db.plateHeight, "RIGHT", plate, "CENTER")
@@ -265,11 +295,27 @@ local function applyPlate(plate, anchor, db)
     plate.stone:SetShown(blizzard and db.stone and not not plate.hasStone)
     plate.fade:SetSize(db.plateWidth * FADE_SCALE, db.plateHeight * FADE_SCALE)
     plate.fade:SetAlpha(db.fade / 100)
-    plate.fade:SetShown(plate.hasFade and db.fade > 0)
+    plate.fade:SetShown(not forged and plate.hasFade and db.fade > 0)
     setArt(plate.bronze, "bronze", blizzard and db.bronze)
     setArt(plate.metal, "metal", blizzard and db.metal and not plate.bronze:IsShown())
-    local ours = theme.steel ~= nil and plate.hasDragons
-    applyWyrmwork(plate, theme, db, db.gryphons and ours)
+    local ours = theme.steel ~= nil and (plate.hasDragons or forged)
+    applyWyrmwork(plate, theme, db, db.gryphons and ours and not forged)
+    if forged then
+        for _, piece in ipairs({plate.ledgeLeft, plate.ledgeMiddle, plate.ledgeRight}) do
+            showPiece(piece, theme, false)
+        end
+    end
+    local width = CAP_WIDTH * db.gryphonSize / 100
+    local height = width * 152 / 308
+    local inset = DRAGON_OVERLAP * db.gryphonSize / 100 - db.gryphonGap
+    local rise = -8 + db.gryphonHeight
+    WA:PlaceOriginal(plate.forgedLeft, width, height, "BOTTOMRIGHT", plate, "BOTTOMLEFT", inset, rise)
+    WA:PlaceOriginal(plate.forgedRight, width, height, "BOTTOMLEFT", plate, "BOTTOMRIGHT", -inset, rise)
+    local length = db.plateWidth + (db.gryphons and 2 * (width - inset + LEDGE_MARGIN) or 0)
+    WA:PlaceOriginal(plate.forgedCradle, length, length * 102 / 1024, "BOTTOM", plate, "BOTTOM", 0, -12)
+    WA:ShowOriginal(plate.forgedLeft, forged and db.gryphons)
+    WA:ShowOriginal(plate.forgedRight, forged and db.gryphons)
+    WA:ShowOriginal(plate.forgedCradle, forged and db.ledge)
 
     -- Blizzard's end caps, also the fallback if our files don't load.
     local kind = db.wyverns and "wyvern" or "gryphon"
@@ -317,4 +363,5 @@ function WA:Apply()
     if self.plate then applyPlate(self.plate, self.anchor, self.db) end
     if self.ring then applyRing(self.ring, self.portrait, self.db) end
     self:ApplyHUD()
+    self:ApplyExtras()
 end

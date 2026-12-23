@@ -31,8 +31,9 @@ end
 local function applyRowArt(row)
     local theme = WA:GetTheme()
     local themed = WA.db.cooldownTrim and theme.steel ~= nil and row.trim.loaded
-    WA:ShowTintedPiece(row.trim, themed, 1)
-    row.border:SetShown(not themed)
+    local original = WA:ShowOriginal(row.original, WA.db.cooldownTrim, 1)
+    WA:ShowTintedPiece(row.trim, themed and not original, 1)
+    row.border:SetShown(not themed and not original)
     if themed and theme.accent then
         local c = theme.accent
         -- A muted time remaining fill, never a health/resource indicator.
@@ -71,6 +72,9 @@ local function createRow(list, index)
     row.border = border
     row.trim = WA:NewTintedPiece(holder, "cooldown-trim", "OVERLAY", 0, 384 / 512, 52 / 64, 3)
     WA:PlaceTintedPiece(row.trim, ROW_WIDTH - ROW_HEIGHT - 2, ROW_HEIGHT, "CENTER", holder, "CENTER")
+
+    row.original = WA:NewOriginal(holder, "forged-row", "OVERLAY", 0, 384 / 512, 52 / 64, 3)
+    WA:PlaceOriginal(row.original, ROW_WIDTH - ROW_HEIGHT - 2, ROW_HEIGHT, "CENTER", holder, "CENTER")
 
     row.bar = CreateFrame("StatusBar", nil, holder)
     row.bar:SetPoint("TOPLEFT", 5, -4)
@@ -117,7 +121,7 @@ end
 function C:Draw()
     local shown = 0
     for _, name in ipairs(self.running) do
-        if shown >= WA.db.cooldownRows then break end
+        if shown >= math.min(WA.db.cooldownRows, self.spaceRows or WA.db.cooldownRows) then break end
         local spell = self.spells[name]
         local duration = self.sample and self.sample[name] or C_Spell.GetSpellCooldownDuration(spell.id, true)
         if duration then
@@ -129,16 +133,35 @@ function C:Draw()
     for i = shown + 1, #self.rows do hideRow(self.rows[i]) end
 end
 
-function C:Apply()
-    if not self.list then return end
+-- Position only our list. Freeze layout during combat; native frame positions remain untouched.
+function C:RefreshPosition()
+    if not self.list or InCombatLockdown() then return end
     local db, list = WA.db, self.list
-    list:SetScale(db.cooldownScale / 100)
+    local scale = db.cooldownScale / 100
+    local top, space
+    if not db.cooldownRight and WA:GetTheme() == WA.THEMES[1] then
+        top, space = WA:GroupCooldownSpace(db.cooldownX, ROW_WIDTH * scale)
+    end
+    local rows = space and math.floor((space + ROW_GAP * scale) / ((ROW_HEIGHT + ROW_GAP) * scale))
+    local key = table.concat({tostring(db.cooldownRight), db.cooldownX, db.cooldownY, scale, top or -1}, ":")
+    if key == self.positionKey and rows == self.spaceRows then return end
+    self.positionKey, self.spaceRows = key, rows
+    list:SetScale(scale)
     list:ClearAllPoints()
     if db.cooldownRight then
         list:SetPoint("TOPRIGHT", UIParent, "RIGHT", -db.cooldownX, db.cooldownY)
+    elseif top then
+        list:SetPoint("TOPLEFT", UIParent, "TOPLEFT", db.cooldownX, -top)
     else
         list:SetPoint("TOPLEFT", UIParent, "LEFT", db.cooldownX, db.cooldownY)
     end
+    self:Draw()
+end
+
+function C:Apply()
+    if not self.list then return end
+    local db, list = WA.db, self.list
+    self:RefreshPosition()
     list:SetShown(db.cooldowns)
     for _, row in ipairs(self.rows) do applyRowArt(row) end
     self:Scan()
@@ -240,6 +263,7 @@ function C:Create()
     list:SetFrameStrata("LOW")
     self.list = list
 
+    list:RegisterEvent("GROUP_ROSTER_UPDATE")
     list:RegisterEvent("SPELL_UPDATE_COOLDOWN")
     list:RegisterEvent("PLAYER_REGEN_DISABLED")
     list:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -252,6 +276,7 @@ function C:Create()
         elseif event == "PLAYER_REGEN_DISABLED" then
             C:EndSample()
         else
+            C:RefreshPosition()
             C:Scan()
             if C.unlisted and not InCombatLockdown() then WA:ListCooldownSpells() end
         end

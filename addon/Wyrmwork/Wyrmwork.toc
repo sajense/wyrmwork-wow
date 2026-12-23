@@ -9,5 +9,6 @@
 Core.lua
 Art.lua
 HUD.lua
+Extras.lua
 Cooldowns.lua
 Options.lua

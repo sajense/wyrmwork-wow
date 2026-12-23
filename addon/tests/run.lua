@@ -15,7 +15,7 @@ local function newDuration()
     end })
 end
 
-local function load(missing, withBar, saved, startInCombat, noHUD)
+local function load(missing, withBar, saved, startInCombat, noHUD, withOriginal)
     local log, handler, settings, checkButton = {}, nil, {}, nil
     local testingButtons = {}
     local game = { cooldowns = {}, combat = startInCombat or false, timers = {}, rotate = false }
@@ -23,6 +23,8 @@ local function load(missing, withBar, saved, startInCombat, noHUD)
         local methods = {
             GetFrameLevel = function() return 1 end,
             IsShown = function(w) return w.shown end,
+            IsVisible = function(w) return w.shown end,
+            GetRect = function(w) return w.x, w.y, w.width, w.height end,
             SetShown = function(w, v) assert(type(v) == "boolean") w.shown = v end,
             Show = function(w) w.shown = true end,
             Hide = function(w) w.shown = false end,
@@ -31,7 +33,7 @@ local function load(missing, withBar, saved, startInCombat, noHUD)
                 -- Our own files must be in the add-on folder.
                 local own = tostring(file):match("^Interface\\AddOns\\(.+)$")
                 if own then assert(io.open("addon/" .. own:gsub("\\", "/"), "rb"), file):close() end
-                return not missing[file]
+                return not missing[file] and (withOriginal or not tostring(file):find("forged%-"))
             end,
             SetVertexColor = function(w, r, g, b)
                 assert(r <= 1 and g <= 1 and b <= 1)
@@ -86,6 +88,16 @@ local function load(missing, withBar, saved, startInCombat, noHUD)
         end,
     }
     _G.UIParent = widget()
+    _G.UIParent:SetSize(1280, 800)
+    _G.CompactPartyFrame = nil
+    _G.CompactRaidFrameContainer = nil
+    _G.CompactRaidGroupTypeEnum = { Raid = 1 }
+    for i = 1, 10 do _G["ChatFrame" .. i] = nil end
+    _G.CompactRaidFrameManager = nil
+    _G.SwingTimerMainHandFrame = nil
+    _G.SwingTimerOffHandFrame = nil
+    _G.SwingTimerRangedFrame = nil
+    game.widget = widget
     _G.GetBuildInfo = function() return "1.60.1", "71619" end
     _G.GetPhysicalScreenSize = function() return 1280, 800 end
     _G.C_Texture = { GetAtlasInfo = function(atlas)
@@ -141,7 +153,7 @@ local function load(missing, withBar, saved, startInCombat, noHUD)
         RegisterAddOnCategory = function() end,
     }
     local ns = {}
-    for _, file in ipairs({ "Core", "Art", "HUD", "Cooldowns", "Options" }) do
+    for _, file in ipairs({ "Core", "Art", "HUD", "Extras", "Cooldowns", "Options" }) do
         assert(loadfile("addon/Wyrmwork/" .. file .. ".lua"))(ADDON, ns)
     end
     handler(nil, "ADDON_LOADED", ADDON)
@@ -479,6 +491,66 @@ function tests.sample_ends_in_combat_and_keeps_real_spells()
     game.fire(nil, "PLAYER_REGEN_DISABLED")
     assert(C.rows[1].label.text == "Spell 2" and not C.rows[2].shown)
     assert(not next(C.spells, (next(C.spells))))
+end
+
+function tests.original_forge_is_default_and_fallback_stays_available()
+    local ns, set, _, _, game = load({}, true, nil, false, false, true)
+    assert(ns.plate.forgedLeft.texture.shown and ns.plate.forgedRight.texture.shown)
+    assert(ns.plate.forgedCradle.texture.shown and not ns.plate.fade.shown)
+    assert(not ns.plate.housingLeft.steel.shown and not ns.plate.dragonLeft.steel.shown)
+    assert(ns.hud.playerOriginal.texture.shown and ns.hud.mapOriginal.texture.shown)
+    assert(not ns.hud.playerPiece.steel.shown and not ns.hud.mapPiece.steel.shown)
+    cast(game, 2, "real")
+    assert(ns.Cooldowns.rows[1].original.texture.shown and not ns.Cooldowns.rows[1].trim.steel.shown)
+    set.theme(2)
+    assert(not ns.plate.forgedCradle.texture.shown and ns.plate.housingLeft.steel.shown)
+    assert(not ns.hud.playerOriginal.texture.shown and ns.hud.playerPiece.steel.shown)
+    set.theme(5)
+    assert(not ns.plate.forgedLeft.texture.shown and not ns.hud.mapOriginal.texture.shown)
+end
+
+function tests.original_asset_missing_uses_previous_safe_art()
+    local file = "Interface\\AddOns\\Wyrmwork\\Textures\\forged-cradle.tga"
+    local ns = load({[file] = true}, true, nil, false, false, true)
+    assert(not ns.plate.forgedLeft.texture.shown and not ns.plate.forgedCradle.texture.shown)
+    assert(ns.plate.dragonLeft.steel.shown and ns.plate.housingLeft.steel.shown)
+end
+
+function tests.native_group_roster_gets_art_and_cooldowns_move_without_mutation()
+    local ns, set, _, _, game = load({}, true, nil, false, false, true)
+    local frame = game.widget()
+    frame.healthBar, frame.selectionHighlight = {}, {}
+    frame.x, frame.y, frame.width, frame.height = 16, 630, 150, 36
+    _G.CompactPartyFrame = { memberUnitFrames = {frame} }
+    assert(ns.Cooldowns.list.point[5] == -26)
+    ns.extras.watcher.OnUpdate(nil, 0.6)
+    assert(ns.extras.units[frame].texture.shown and ns.Cooldowns.list.point[5] == -180)
+    assert(not frame.point and frame.shown and frame.width == 150)
+    assert(ns.Cooldowns.spaceRows == 7)
+    game.combat = true
+    frame.shown = false
+    ns.extras.watcher.OnUpdate(nil, 0.6)
+    assert(ns.Cooldowns.list.point[5] == -180)
+    game.combat = false
+    ns.extras.watcher.OnUpdate(nil, 0.6)
+    assert(ns.Cooldowns.list.point[5] == -26)
+    set.theme(5)
+    assert(not ns.extras.units[frame].texture.shown)
+end
+
+function tests.drawers_chat_and_swing_art_uses_native_visibility()
+    local ns, set, _, _, game = load({}, true, nil, false, false, true)
+    local chat, drawer, prompt, swing = game.widget(), game.widget(), game.widget(), game.widget()
+    _G.ChatFrame1, _G.SwingTimerMainHandFrame = chat, swing
+    _G.CompactRaidFrameManager = { displayFrame = drawer, GamepadInputIcon = prompt }
+    ns:Apply()
+    assert(#ns.extras.borders[chat].pieces == 8 and ns.extras.borders[drawer].complete)
+    assert(ns.extras.borders[prompt].pieces[1].texture.shown and ns.extras.swings[swing].texture.shown)
+    drawer.shown = false
+    ns:Apply()
+    assert(not drawer.shown and prompt.shown)
+    set.theme(5)
+    assert(not ns.extras.borders[chat].pieces[1].texture.shown and not ns.extras.swings[swing].texture.shown)
 end
 
 local failed = 0
