@@ -533,10 +533,10 @@ function tests.original_forge_is_default_and_fallback_stays_available()
     assert(ns.plate.ironFoundation.texture.shown and not ns.plate.forgedLeft.texture.shown)
     assert(not ns.plate.forgedCradle.texture.shown and not ns.plate.fade.shown)
     assert(not ns.plate.housingLeft.steel.shown and not ns.plate.dragonLeft.steel.shown)
-    assert(ns.hud.playerIron.texture.shown and ns.hud.mapIron.texture.shown)
+    assert(not ns.hud.playerIron.texture.shown and not ns.hud.mapIron.texture.shown)
     assert(not ns.hud.playerPiece.steel.shown and not ns.hud.mapPiece.steel.shown)
     cast(game, 2, "real")
-    assert(ns.Cooldowns.rows[1].original.texture.shown and not ns.Cooldowns.rows[1].trim.steel.shown)
+    assert(ns.Cooldowns.rows[1].dark.shown and not ns.Cooldowns.rows[1].background.shown)
     set.theme(2)
     assert(not ns.plate.ironFoundation.texture.shown and ns.plate.housingLeft.steel.shown)
     assert(not ns.hud.playerIron.texture.shown and ns.hud.playerPiece.steel.shown)
@@ -546,11 +546,11 @@ end
 
 function tests.original_asset_missing_uses_previous_safe_art()
     local base = "Interface\\AddOns\\Wyrmwork\\Textures\\"
-    local ns = load({[base .. "forged-fitted-base.tga"] = true}, true, nil, false, false, true)
+    local ns = load({[base .. "forged-light.tga"] = true}, true, nil, false, false, true)
     assert(not ns.plate.ironFoundation.texture.shown and ns.plate.forgedLeft.texture.shown)
     assert(ns.plate.forgedCradle.texture.shown and not ns.plate.dragonLeft.steel.shown)
     ns = load({
-        [base .. "forged-fitted-base.tga"] = true, [base .. "forged-cradle.tga"] = true,
+        [base .. "forged-light.tga"] = true, [base .. "forged-cradle.tga"] = true,
         [base .. "forged-iron-unit.tga"] = true, [base .. "forged-iron-map.tga"] = true,
     }, true, nil, false, false, true)
     assert(not ns.plate.forgedLeft.texture.shown and not ns.plate.forgedCradle.texture.shown)
@@ -590,20 +590,19 @@ function tests.drawers_chat_and_swing_art_uses_native_visibility()
     xp.BarFrameTexture, swing.Border = game.widget(), game.widget()
     _G.StatusTrackingBarManager = { MainStatusTrackingBarContainer = xp }
     ns:Apply()
-    assert(ns.extras.borders[xp].complete and #ns.extras.borders[xp].pieces == 3 and not xp.point)
-    assert(xp.BarFrameTexture.colour[4] == 0 and swing.Border.colour[4] == 0)
-    assert(#ns.extras.borders[chat].pieces == 8 and ns.extras.borders[drawer].complete)
+    assert(not ns.extras.borders[xp] and not xp.point)
+    assert(not xp.BarFrameTexture.colour and not swing.Border.colour)
+    assert(ns.extras.borders[chat].background.shown and ns.extras.borders[drawer].complete)
     assert(ns.extras.borders[chat].panel.point[2] == chat.editBox)
     assert(not ns.extras.borders[chat.editBox] and not ns.extras.borders[_G.ChatFrame1Tab])
-    assert(ns.extras.borders[xp].pieces[1].texture.width == 24)
     assert(not chat.point and not chat.editBox.point and not _G.ChatFrame1Tab.point)
-    assert(ns.extras.borders[prompt].pieces[1].texture.shown and ns.extras.swings[swing].texture.shown)
+    assert(ns.extras.borders[prompt].pieces[1].texture.shown)
     drawer.shown = false
     ns:Apply()
     assert(not drawer.shown and prompt.shown)
     set.theme(5)
-    assert(not ns.extras.borders[chat].pieces[1].texture.shown and not ns.extras.swings[swing].texture.shown)
-    assert(xp.BarFrameTexture.colour[4] == 1 and swing.Border.colour[4] == 1)
+    assert(not ns.extras.borders[chat].background.shown)
+    assert(not xp.BarFrameTexture.colour and not swing.Border.colour)
 end
 
 function tests.compact_shell_survives_modifier_changes_and_defers_art_changes()
@@ -631,7 +630,7 @@ end
 
 function tests.iron_shell_missing_preserves_native_buttons()
     local base = "Interface\\AddOns\\Wyrmwork\\Textures\\"
-    local ns, _, _, _, game = load({[base .. "forged-suite-chat.tga"] = true},
+    local ns, _, _, _, game = load({[base .. "crossbar-fade-mask.tga"] = true},
         true, nil, false, false, true)
     local bar = game.page.BottomCenteredAnchor.Bar
     assert(not ns.extras.nests[bar][1].background.shown and bar.shown)
@@ -687,7 +686,7 @@ end
 function tests.iron_assets_do_not_double_tint_and_leave_native_dimensions_alone()
     local ns, set = load({}, true, nil, false, false, true)
     assert(ns.plate.ironFoundation.texture.colour[1] == 1)
-    assert(ns.plate.ironFoundation.texture.width > 500 and ns.plate.ironFoundation.texture.height < 95)
+    assert(ns.plate.ironFoundation.texture.width == 512 and ns.plate.ironFoundation.texture.height == 128)
     assert(ns.hud.playerIron.texture.colour[1] == 1 and ns.hud.mapIron.texture.colour[1] == 1)
     assert(ns.hud.targetIron.texture.mirrored and not ns.hud.playerIron.texture.mirrored)
     assert(ns.hud.player.width == 232 and ns.hud.map.width == 198)
@@ -719,7 +718,7 @@ function tests.iron_textures_are_uncompressed_rgba_with_clear_native_windows()
         assert(opaque)
         return alpha
     end
-    local foundation = read("forged-fitted-base", 1024, 128)
+    local foundation = read("forged-light", 1024, 256)
     local rail = read("forged-fitted-xp", 1024, 64)
     for x = 48, 975 do
         for y = 10, 41 do assert(rail(x, y) == 0) end
@@ -727,6 +726,7 @@ function tests.iron_textures_are_uncompressed_rgba_with_clear_native_windows()
     local diamond = read("forged-iron-diamond", 256, 256)
     local unit = read("forged-iron-unit", 512, 256)
     local map = read("forged-iron-map", 512, 512)
+    assert(foundation(512, 255) == 0 and foundation(512, 170) > 0)
     assert(foundation(1000, 64) == 0 and diamond(128, 230) == 0)
     assert(unit(132, 126) == 0 and unit(300, 128) == 0)
     for y = 60, 452, 8 do

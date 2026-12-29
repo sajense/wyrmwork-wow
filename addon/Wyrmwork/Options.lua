@@ -52,7 +52,7 @@ function WA:BuildOptions()
         return theme and theme.name or ""
     end)
     Settings.CreateSlider(category, register(category, "theme", Settings.VarType.Number, "Theme"), themes,
-        "Iron Wyrm uses the sculpted forge art. Other themes use their existing artwork.")
+        "Iron Wyrm pairs small dragons with native frames. Other themes use their existing artwork.")
     local layout = SettingsPanel:GetLayout(category)
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Cooldown tracking"))
     checkbox("cooldowns", "Show cooldown list", "Shows active cooldowns with their names and time remaining.")
