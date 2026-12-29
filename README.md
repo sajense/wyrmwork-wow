@@ -39,9 +39,10 @@ Copyright (c) 2026 sajense. All rights reserved. See [LICENSE](LICENSE).
 
 ### Iron Wyrm
 
-The lighter default uses a small pair of dragons below the native controls.
+In compact mode two silver dragons curve around the buttons, with an ember below.
+The wider layout retains the low dragon ledge.
 Soft shadows follow compact button groups. Chat and named cooldowns use
-translucent backgrounds. The native portraits, minimap, XP and swing timers
+translucent backgrounds. A thin gold line tracks each cooldown. The native portraits, minimap, XP and swing timers
 keep their own edges. Existing Deck Fit users can keep their layout.
 The left cooldown list still follows visible groups outside combat.
 

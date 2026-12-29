@@ -35,8 +35,9 @@ local function applyRowArt(row)
         and WA.plate and WA.plate.ironFoundation.loaded
     row.background:SetShown(not original)
     row.dark:SetShown(original)
+    row.progress:SetShown(original)
     if original then
-        row.bar:SetStatusBarColor(0.32, 0.19, 0.08, 0.54)
+        row.bar:SetStatusBarColor(0.22, 0.14, 0.06, 0.42)
         row.label:SetTextColor(0.94, 0.8, 0.38)
     else
         row.label:SetTextColor(1, 1, 1)
@@ -96,6 +97,13 @@ local function createRow(list, index)
     -- Darker than the swing timers, so the white text stands out.
     row.bar:SetStatusBarColor(0.55, 0.55, 0.6)
 
+    -- Reuse the opaque native duration. No arithmetic on remaining seconds.
+    row.progress = CreateFrame("StatusBar", nil, holder)
+    row.progress:SetPoint("TOPLEFT", holder, "BOTTOMLEFT", 4, 4)
+    row.progress:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -4, 2)
+    row.progress:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    row.progress:SetStatusBarColor(0.90, 0.60, 0.22, 0.86)
+
     row.time = row.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
     row.time:SetPoint("RIGHT", -5, 0)
     row.label = row.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
@@ -118,6 +126,8 @@ local function showRow(row, name, spell, duration)
     row.icon:SetTexture(spell.itemIcon or C_Spell.GetSpellTexture(spell.id))
     row.label:SetText(name)
     row.bar:SetTimerDuration(duration, Enum.StatusBarInterpolation.Immediate,
+        Enum.StatusBarTimerDirection.RemainingTime)
+    row.progress:SetTimerDuration(duration, Enum.StatusBarInterpolation.Immediate,
         Enum.StatusBarTimerDirection.RemainingTime)
     row.binding:SetDuration(duration)
     row.binding:SetEnabled(true)

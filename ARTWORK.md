@@ -486,3 +486,18 @@ keep icon, name and duration without a second casing. Keep existing group,
 aura and nameplate trim. The separate backgrip controls remain native.
 Verify normal and modified combat pages, chat focus and legibility in both
 bright daylight and dark interiors on Deck. Existing saved layouts stay intact.
+
+## Compact crossbar · curved dragons
+
+ChatGPT — Artwork
+
+The independent original embrace.png is the master. Run bash artwork/source/build-embrace.sh
+to export forged-embrace.tga (1024 × 256 RGBA). The full painting fits a shallow arc with
+feathered gaps on both sides for the controller prompt and visual balance. No screenshot pixels.
+Draw at 512 × 128, centered 30 units below BottomCenteredAnchor at default height.
+The native compact pages share this anchor in Forever PageUnit.lua. Keep the low ledge
+for other layouts and missing textures. Never put a plate over the button icons.
+The alpha checks use standard and expanded button samples from ActionBarStyles.lua
+and estimated prompt bounds from the Deck photo. Verify modifier, XP and prompt clearance
+in game at 1280 × 800. Chat shade follows the message viewport. The gold cooldown line
+uses the same duration object as the native timer bar.

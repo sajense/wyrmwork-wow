@@ -121,6 +121,7 @@ function WA:RefreshNests()
     if not page or not page.ShouldUseCompactLayout then return end
     local compact = page:ShouldUseCompactLayout()
     local enabled = not issecretvalue(compact) and compact == true
+    if self.plate and self.anchor == page and self.plate.compact ~= enabled then self:ApplyPlate() end
     for _, key in ipairs({"TopCenteredAnchor", "LeftCenteredAnchor", "RightCenteredAnchor",
         "BottomCenteredAnchor"}) do
         local anchor = page[key]
@@ -223,15 +224,15 @@ local function refreshCombatArt(extras)
     end
 end
 
--- One continuous chat surround. Follow the actual input's bottom and right
--- edges even when it fades. Native tabs, input and scrollbar stay interactive.
+-- Keep the shade inside the message area, clear of the separate input.
+-- Native tabs, input and scrollbar stay interactive.
 local function chatPanel(extras, chat)
     if extras.borders[chat] then return end
     local panel = CreateFrame("Frame", nil, chat)
     panel:SetFrameStrata("BACKGROUND")
     panel:SetFrameLevel(0)
-    panel:SetPoint("TOPLEFT", chat, "TOPLEFT", -15, 16)
-    panel:SetPoint("BOTTOMRIGHT", chat.editBox or chat, "BOTTOMRIGHT", 7, -6)
+    panel:SetPoint("TOPLEFT", chat, "TOPLEFT", -7, 5)
+    panel:SetPoint("BOTTOMRIGHT", chat, "BOTTOMRIGHT", 7, -3)
     local shade = panel:CreateTexture(nil, "BACKGROUND")
     shade:SetAllPoints(panel)
     shade:SetColorTexture(0.018, 0.016, 0.023, 0.54)

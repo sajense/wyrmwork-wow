@@ -530,14 +530,19 @@ end
 
 function tests.original_forge_is_default_and_fallback_stays_available()
     local ns, set, _, _, game = load({}, true, nil, false, false, true)
+    assert(ns.plate.embrace.texture.point[2] == game.page.BottomCenteredAnchor)
+    assert(not ns.plate.rail.texture.shown)
     assert(ns.plate.ironFoundation.texture.shown and not ns.plate.forgedLeft.texture.shown)
     assert(not ns.plate.forgedCradle.texture.shown and not ns.plate.fade.shown)
     assert(not ns.plate.housingLeft.steel.shown and not ns.plate.dragonLeft.steel.shown)
     assert(not ns.hud.playerIron.texture.shown and not ns.hud.mapIron.texture.shown)
     assert(not ns.hud.playerPiece.steel.shown and not ns.hud.mapPiece.steel.shown)
     cast(game, 2, "real")
+    local row = ns.Cooldowns.rows[1]
+    assert(row.progress.shown and row.progress.duration == row.bar.duration)
     assert(ns.Cooldowns.rows[1].dark.shown and not ns.Cooldowns.rows[1].background.shown)
     set.theme(2)
+    assert(not row.progress.shown)
     assert(not ns.plate.ironFoundation.texture.shown and ns.plate.housingLeft.steel.shown)
     assert(not ns.hud.playerIron.texture.shown and ns.hud.playerPiece.steel.shown)
     set.theme(5)
@@ -546,11 +551,13 @@ end
 
 function tests.original_asset_missing_uses_previous_safe_art()
     local base = "Interface\\AddOns\\Wyrmwork\\Textures\\"
-    local ns = load({[base .. "forged-light.tga"] = true}, true, nil, false, false, true)
+    local ns = load({[base .. "forged-embrace.tga"] = true, [base .. "forged-light.tga"] = true},
+        true, nil, false, false, true)
     assert(not ns.plate.ironFoundation.texture.shown and ns.plate.forgedLeft.texture.shown)
     assert(ns.plate.forgedCradle.texture.shown and not ns.plate.dragonLeft.steel.shown)
     ns = load({
-        [base .. "forged-light.tga"] = true, [base .. "forged-cradle.tga"] = true,
+        [base .. "forged-embrace.tga"] = true, [base .. "forged-light.tga"] = true,
+        [base .. "forged-cradle.tga"] = true,
         [base .. "forged-iron-unit.tga"] = true, [base .. "forged-iron-map.tga"] = true,
     }, true, nil, false, false, true)
     assert(not ns.plate.forgedLeft.texture.shown and not ns.plate.forgedCradle.texture.shown)
@@ -593,7 +600,7 @@ function tests.drawers_chat_and_swing_art_uses_native_visibility()
     assert(not ns.extras.borders[xp] and not xp.point)
     assert(not xp.BarFrameTexture.colour and not swing.Border.colour)
     assert(ns.extras.borders[chat].background.shown and ns.extras.borders[drawer].complete)
-    assert(ns.extras.borders[chat].panel.point[2] == chat.editBox)
+    assert(ns.extras.borders[chat].panel.point[2] == chat and ns.extras.borders[chat].panel.point[5] == -3)
     assert(not ns.extras.borders[chat.editBox] and not ns.extras.borders[_G.ChatFrame1Tab])
     assert(not chat.point and not chat.editBox.point and not _G.ChatFrame1Tab.point)
     assert(ns.extras.borders[prompt].pieces[1].texture.shown)
@@ -621,9 +628,11 @@ function tests.compact_shell_survives_modifier_changes_and_defers_art_changes()
     game.combat = false
     ns.extras.watcher.OnUpdate(nil, 0.6)
     assert(not pair[1].background.shown)
+    assert(ns.plate.rail.texture.shown and not ns.plate.embrace.texture.shown)
     game.compact = true
     ns.extras.watcher.OnUpdate(nil, 0.6)
     assert(pair[2].background.shown)
+    assert(ns.plate.embrace.texture.shown and not ns.plate.rail.texture.shown)
     set.theme(5)
     assert(not pair[2].background.shown)
 end
@@ -718,6 +727,23 @@ function tests.iron_textures_are_uncompressed_rgba_with_clear_native_windows()
         assert(opaque)
         return alpha
     end
+    local arc = read("forged-embrace", 1024, 256)
+    local function clear(cx, cy, radius)
+        for x = cx - radius, cx + radius do
+            for y = cy - radius, cy + radius do
+                local row = 68 - y * 2
+                if row >= 0 and row < 256 then
+                    assert(arc(512 + x * 2, row) < 40, x .. "," .. y)
+                end
+            end
+        end
+    end
+    for _, x in ipairs({-92, -24, 25, 85, -119, -31, 32, 108}) do clear(x, 0, 21) end
+    for _, x in ipairs({-58, 55, -75, 70}) do
+        clear(x, 23, 21)
+        clear(x, -23, 21)
+    end
+    clear(140, -52, 18)
     local foundation = read("forged-light", 1024, 256)
     local rail = read("forged-fitted-xp", 1024, 64)
     for x = 48, 975 do
