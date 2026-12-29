@@ -243,8 +243,8 @@ function WA:Create()
         plate.forgedLeft = self:NewOriginal(plate, "forged-dragon", "OVERLAY", 0, 308 / 512, 152 / 256, 1)
         plate.forgedRight = self:NewOriginal(plate, "forged-dragon", "OVERLAY", 308 / 512, 0, 152 / 256, 1)
         plate.forgedCradle = self:NewOriginal(plate, "forged-cradle", "ARTWORK", 0, 1, 102 / 128, 1)
-        plate.ironFoundation = self:NewOriginal(plate, "forged-fitted-base", "ARTWORK",
-            0, 800 / 1024, 1, 2)
+        plate.ironFoundation = self:NewOriginal(plate, "forged-light", "ARTWORK",
+            0, 1, 1, 2)
         self.plate = plate
     end
 
@@ -320,8 +320,8 @@ local function applyPlate(plate, anchor, db)
     WA:PlaceOriginal(plate.forgedRight, width, height, "BOTTOMLEFT", plate, "BOTTOMRIGHT", -inset, rise)
     local length = db.plateWidth + (db.gryphons and 2 * (width - inset + LEDGE_MARGIN) or 0)
     WA:PlaceOriginal(plate.forgedCradle, length, length * 102 / 1024, "BOTTOM", plate, "BOTTOM", 0, -12)
-    WA:PlaceOriginal(plate.ironFoundation, length, length * 128 / 800, "BOTTOM", plate, "BOTTOM",
-        0, -12 + db.gryphonHeight)
+    WA:PlaceOriginal(plate.ironFoundation, 512, 128, "BOTTOM", plate, "BOTTOM",
+        0, -39 + db.gryphonHeight)
     WA:ShowOriginal(plate.ironFoundation, iron)
     WA:ShowOriginal(plate.forgedLeft, not iron and pieces and db.gryphons)
     WA:ShowOriginal(plate.forgedRight, not iron and pieces and db.gryphons)

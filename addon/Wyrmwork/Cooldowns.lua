@@ -27,15 +27,16 @@ local function buildTimeFormat()
     return formatter
 end
 
--- The charcoal casing uses a subdued progress fill and an independently framed icon.
+-- Light rows use a single translucent backing behind the native duration fill.
 local function applyRowArt(row)
     local theme = WA:GetTheme()
     local themed = WA.db.cooldownTrim and theme.steel ~= nil and row.trim.loaded
-    local original = WA:ShowOriginal(row.original, WA.db.cooldownTrim, 1)
-    WA:ShowOriginal(row.iconFrame, original)
+    local original = WA.db.cooldownTrim and theme == WA.THEMES[1]
+        and WA.plate and WA.plate.ironFoundation.loaded
+    row.background:SetShown(not original)
     row.dark:SetShown(original)
     if original then
-        row.bar:SetStatusBarColor(0.25, 0.15, 0.07, 0.72)
+        row.bar:SetStatusBarColor(0.32, 0.19, 0.08, 0.54)
         row.label:SetTextColor(0.94, 0.8, 0.38)
     else
         row.label:SetTextColor(1, 1, 1)
@@ -60,8 +61,6 @@ local function createRow(list, index)
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(24, 24)
     row.icon:SetPoint("LEFT", 3, 0)
-    row.iconFrame = WA:NewOriginal(row, "forged-suite-aura", "OVERLAY", 0, 1, 1, 1)
-    WA:PlaceOriginal(row.iconFrame, 32, 32, "CENTER", row.icon, "CENTER")
     row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     row.swipe = CreateFrame("Cooldown", nil, row, "CooldownFrameTemplate")
     row.swipe:SetAllPoints(row.icon)
@@ -75,6 +74,7 @@ local function createRow(list, index)
     holder:SetPoint("TOPLEFT", row, "TOPLEFT", 27, 0)
     holder:SetPoint("BOTTOMRIGHT")
     local background = holder:CreateTexture(nil, "BACKGROUND")
+    row.background = background
     background:SetAtlas("ui-swingtimerbar-background")
     background:SetAllPoints()
     local border = holder:CreateTexture(nil, "BORDER")
@@ -84,12 +84,10 @@ local function createRow(list, index)
     row.trim = WA:NewTintedPiece(holder, "cooldown-trim", "OVERLAY", 0, 384 / 512, 52 / 64, 3)
     WA:PlaceTintedPiece(row.trim, ROW_WIDTH - ROW_HEIGHT - 2, ROW_HEIGHT, "CENTER", holder, "CENTER")
 
-    row.original = WA:NewOriginal(holder, "forged-suite-cooldown", "BORDER", 0, 1, 1, 3)
-    row.original.texture:SetAllPoints(holder)
     row.dark = holder:CreateTexture(nil, "BACKGROUND", nil, 1)
     row.dark:SetPoint("TOPLEFT", 4, -4)
     row.dark:SetPoint("BOTTOMRIGHT", -4, 4)
-    row.dark:SetColorTexture(0.035, 0.026, 0.021, 0.96)
+    row.dark:SetColorTexture(0.035, 0.026, 0.021, 0.72)
 
     row.bar = CreateFrame("StatusBar", nil, holder)
     row.bar:SetPoint("TOPLEFT", 5, -4)

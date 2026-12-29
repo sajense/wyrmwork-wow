@@ -472,3 +472,17 @@ tabs, text, controls and scrolling to Forever. Deck Fit is a separate
 optional character layout with 18/49 tracking offsets and a raised bar.
 Deck Steel and other saved profiles remain available. Verify at 1280×800
 in combat, normal and modified, with rested XP and secondary progress.
+
+## Light Iron Wyrm — current default
+
+Retain theme index 1 and existing Deck Fit positions. Run
+`bash artwork/source/build-light.sh` to export the isolated dragon painting
+directly from the original PNG master. The padded 1024×256 TGA is displayed
+at 512×128 with about 456×73 visible. Never resize a prior game export.
+Use only soft shadows behind compact button groups. Keep the native
+XP, swing, portrait and map edges. No native border opacity changes.
+Chat has one translucent backing and no ornamental frame. Side cooldowns
+keep icon, name and duration without a second casing. Keep existing group,
+aura and nameplate trim. The separate backgrip controls remain native.
+Verify normal and modified combat pages, chat focus and legibility in both
+bright daylight and dark interiors on Deck. Existing saved layouts stay intact.

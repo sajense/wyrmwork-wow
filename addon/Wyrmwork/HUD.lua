@@ -74,7 +74,8 @@ end
 local function apply(piece, original, iron, enabled, opacity, frame, width, height)
     if not piece then return end
     -- Fail closed on an unfamiliar native frame layout; no stretching over controls.
-    local valid = enabled and opacity > 0 and fits(frame, width, height)
+    local light = WA:GetTheme() == WA.THEMES[1] and WA.plate and WA.plate.ironFoundation.loaded
+    local valid = not light and enabled and opacity > 0 and fits(frame, width, height)
     local applied = WA:ShowOriginal(iron, valid, opacity / 100)
     local fallback = WA:ShowOriginal(original, valid and not applied, opacity / 100)
     WA:ShowTintedPiece(piece, valid and not applied and not fallback, opacity / 100)

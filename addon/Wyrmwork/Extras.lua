@@ -104,13 +104,11 @@ local function makeShell(bar)
         local panel = CreateFrame("Frame", nil, backing)
         panel:SetPoint("TOPLEFT", bar, left and "TOPLEFT" or "TOP", left and -15 or 3, 10)
         panel:SetPoint("BOTTOMRIGHT", bar, left and "BOTTOM" or "BOTTOMRIGHT", left and -3 or 9, -10)
-        -- Clipped steel corners leave room for the square D-pad's outer corners.
-        local border = makeBorder(panel, "BACKGROUND", 13, 0, "forged-suite-chat", 46 / 256)
-        border.background = panel:CreateTexture(nil, "BACKGROUND", nil, 0)
-        border.background:SetPoint("TOPLEFT", 5, -5)
-        border.background:SetPoint("BOTTOMRIGHT", -5, 5)
-        border.background:SetColorTexture(0.028, 0.024, 0.032, 0.86)
-        border.panel = panel
+        local shade = WA:NewOriginal(panel, "crossbar-fade-mask", "BACKGROUND", 0, 1, 1, 0)
+        shade.texture:SetAllPoints(panel)
+        shade.texture:SetVertexColor(0.03, 0.025, 0.02)
+        local border = { panel = panel, pieces = {shade}, complete = shade.loaded, background = shade.texture }
+        shade.texture:SetAlpha(0.50)
         pair[i] = border
     end
     return pair
@@ -133,12 +131,12 @@ function WA:RefreshNests()
     end
     for _, pair in pairs(self.extras.nests) do
         local show = enabled and pair[1].complete and pair[2].complete
-        for _, border in ipairs(pair) do showBorder(border, show) end
+        for _, border in ipairs(pair) do self:ShowOriginal(border.pieces[1], show, 0.50) end
     end
 end
 
 function WA:CreateExtras()
-    self.extras = { units = {}, borders = {}, swings = {}, details = {}, grading = {}, nests = {} }
+    self.extras = { units = {}, borders = {}, details = {}, nests = {} }
     -- Native groups are pooled and may only be created on joining a group. Poll
     -- our own frame, out of combat, to discover newly created native buttons.
     local watcher = CreateFrame("Frame")
@@ -184,31 +182,6 @@ local function detail(extras, frame, anchor, file, x, y, layer)
     trim.texture:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", x, -y)
     extras.details[frame] = trim
     WA:ShowOriginal(trim, true)
-end
-
--- Only two static decorative native regions are colour graded, never the
--- actual progress, status, text, cooldown or selection. Restore the original
--- RGB when switching themes, and refuse forbidden/protected parents.
-local function gradeNative(extras, frame, region, art, collar)
-    if not accessible(frame) or not accessible(region) or not art or not art.loaded then return end
-    local protected = frame:IsProtected()
-    if issecretvalue(protected) or protected then return end
-    local entry = extras.grading[region]
-    if not entry then
-        local r, g, b, a = region:GetVertexColor()
-        if not (number(r) and number(g) and number(b) and number(a)) then return end
-        entry = { r, g, b, a }
-        extras.grading[region] = entry
-    end
-    local active = WA:GetTheme() == WA.THEMES[1] and art.texture:IsShown()
-    if active ~= entry.active then
-        if active then
-            region:SetVertexColor(entry[1], entry[2], entry[3], collar and entry[4] * 0.22 or 0)
-        else
-            region:SetVertexColor(entry[1], entry[2], entry[3], entry[4])
-        end
-        entry.active = active
-    end
 end
 
 local function aura(extras, frame)
@@ -259,38 +232,12 @@ local function chatPanel(extras, chat)
     panel:SetFrameLevel(0)
     panel:SetPoint("TOPLEFT", chat, "TOPLEFT", -15, 16)
     panel:SetPoint("BOTTOMRIGHT", chat.editBox or chat, "BOTTOMRIGHT", 7, -6)
-    addBorder(extras, panel, "BACKGROUND", 18, 0.88, 0, "forged-suite-chat", 46 / 256)
-    local border = extras.borders[panel]
-    border.panel = panel
-    extras.borders[chat], extras.borders[panel] = border, nil
-end
-
--- The native 17-unit container owns its 14-unit fill. The new rail has a
--- 16-unit aperture with two fixed-width end caps outside the progress range.
-local function trackingRail(extras, frame)
-    if not accessible(frame) then return end
-    local rail = extras.borders[frame]
-    if not rail then
-        rail = { pieces = {}, complete = true }
-        for i, uv in ipairs({{0, 48}, {48, 976}, {976, 1024}}) do
-            local piece = WA:NewOriginal(frame, "forged-fitted-xp", "OVERLAY", uv[1]/1024, uv[2]/1024, 1, 2)
-            local tex = piece.texture
-            if i == 2 then
-                tex:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 5)
-                tex:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, -10)
-            else
-                tex:SetSize(24, 32)
-                tex:SetPoint(i == 1 and "TOPRIGHT" or "TOPLEFT", frame,
-                    i == 1 and "TOPLEFT" or "TOPRIGHT", 0, 5)
-            end
-            rail.pieces[i] = piece
-            rail.complete = rail.complete and not not piece.loaded
-        end
-        extras.borders[frame] = rail
-        showBorder(rail, true)
-    end
-    showBorder(rail, true)
-    if rail.complete then gradeNative(extras, frame, frame.BarFrameTexture, rail.pieces[1]) end
+    local shade = panel:CreateTexture(nil, "BACKGROUND")
+    shade:SetAllPoints(panel)
+    shade:SetColorTexture(0.018, 0.016, 0.023, 0.54)
+    local border = { panel = panel, background = shade, complete = true, pieces = {} }
+    extras.borders[chat] = border
+    showBorder(border, true)
 end
 
 function WA:RefreshExtras()
@@ -309,38 +256,12 @@ function WA:RefreshExtras()
         local chat = _G["ChatFrame" .. i]
         if chat then chatPanel(extras, chat) end
     end
-    local tracking = _G.StatusTrackingBarManager
-    if tracking then
-        trackingRail(extras, tracking.MainStatusTrackingBarContainer)
-        trackingRail(extras, tracking.SecondaryStatusTrackingBarContainer)
-    end
     local manager = _G.CompactRaidFrameManager
     if manager then
         addBorder(extras, manager.displayFrame, "BORDER", 12, 0.84, 3)
         addBorder(extras, manager.GamepadInputIcon, "BACKGROUND", 5)
     end
-    for _, key in ipairs({"SwingTimerMainHandFrame", "SwingTimerOffHandFrame", "SwingTimerRangedFrame"}) do
-        local frame = _G[key]
-        if frame and not extras.swings[frame] then
-            local trim = self:NewOriginal(frame, "forged-suite-swing", "BACKGROUND", 0, 1, 1, 1)
-            trim.texture:SetPoint("TOPLEFT", frame, "TOPLEFT", -3, 2)
-            trim.texture:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 3, -2)
-            extras.swings[frame] = trim
-            self:ShowOriginal(trim, true)
-        end
-        if accessible(frame) then
-            self:ShowOriginal(extras.swings[frame], true)
-            gradeNative(extras, frame, frame.Border, extras.swings[frame])
-        end
-    end
-    local hud = self.hud
-    if hud then
-        for _, key in ipairs({"player", "target"}) do
-            local frame = hud[key]
-            if accessible(frame) then gradeNative(extras, frame, frame.FrameTexture, hud[key .. "Iron"], true) end
-        end
-        gradeNative(extras, _G.MinimapBackdrop, _G.MinimapCompassTexture, hud.mapIron, true)
-    end
+    -- XP, swing timers, unit frames and minimap retain their native edges.
     refreshCombatArt(extras)
 end
 
@@ -348,7 +269,6 @@ function WA:ApplyExtras()
     if InCombatLockdown() or not self.extras then return end
     self:RefreshExtras()
     for _, trim in pairs(self.extras.units) do self:ShowOriginal(trim, true) end
-    for _, trim in pairs(self.extras.swings) do self:ShowOriginal(trim, true) end
     for _, trim in pairs(self.extras.details) do self:ShowOriginal(trim, true) end
     for _, border in pairs(self.extras.borders) do showBorder(border, true) end
 end
