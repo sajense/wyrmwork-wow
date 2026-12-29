@@ -36,6 +36,15 @@ local function unitTrim(container, mirrored)
     return piece, original, iron
 end
 
+-- Stay below the portrait, combat flash, classification art and resting indicator.
+local function crest(container, portrait, mirrored)
+    if not portrait then return end
+    local asset = WA:NewOriginal(container, "forged-crest", "BACKGROUND",
+        mirrored and 1 or 0, mirrored and 0 or 1, 1, 0)
+    WA:PlaceOriginal(asset, 64, 64, "CENTER", portrait, "CENTER", mirrored and 23 or -23, 41)
+    return asset
+end
+
 function WA:CreateHUD()
     -- Never write fields into Blizzard's frames. Keep our own texture references.
     local hud = {}
@@ -44,6 +53,9 @@ function WA:CreateHUD()
     hud.target = _G.TargetFrame and _G.TargetFrame.TargetFrameContainer
     hud.playerPiece, hud.playerOriginal, hud.playerIron = unitTrim(hud.player, false)
     hud.targetPiece, hud.targetOriginal, hud.targetIron = unitTrim(hud.target, true)
+
+    hud.playerCrest = crest(hud.player, hud.player and hud.player.PlayerPortrait, false)
+    hud.targetCrest = crest(hud.target, hud.target and hud.target.Portrait, true)
 
     hud.map = _G.Minimap
     local backdrop = _G.MinimapBackdrop
@@ -84,6 +96,16 @@ end
 function WA:ApplyHUD()
     local hud, db = self.hud, self.db
     if not hud then return end
+    local light = self:GetTheme() == self.THEMES[1] and self.plate and self.plate.ironFoundation.loaded
+    local opacity = db.unitTrimOpacity / 100
+    local function show(asset, frame, portrait, diameter, enabled)
+        if not asset then return end
+        local valid = light and enabled and opacity > 0 and fits(frame, UNIT_W, UNIT_H)
+            and fits(portrait, diameter, diameter)
+        self:ShowOriginal(asset, valid, opacity)
+    end
+    show(hud.playerCrest, hud.player, hud.player and hud.player.PlayerPortrait, 60, db.playerTrim)
+    show(hud.targetCrest, hud.target, hud.target and hud.target.Portrait, 58, db.targetTrim)
     apply(hud.playerPiece, hud.playerOriginal, hud.playerIron, db.playerTrim, db.unitTrimOpacity,
         hud.player, UNIT_W, UNIT_H)
     apply(hud.targetPiece, hud.targetOriginal, hud.targetIron, db.targetTrim, db.unitTrimOpacity,
@@ -92,10 +114,11 @@ function WA:ApplyHUD()
         hud.map, MAP_DIAMETER, MAP_DIAMETER)
 end
 
-local function report(label, frame, piece, original, iron)
+local function report(label, frame, piece, original, iron, detail)
     local w, h = sizeOf(frame)
     local size = w and ("%gx%g"):format(w, h) or "size unavailable"
     local status = not piece and "not found"
+        or (detail and detail.texture:IsShown()) and "crest enabled"
         or not (piece.loaded or (original and original.loaded) or (iron and iron.loaded)) and "texture missing"
         or (piece.steel:IsShown() or (original and original.texture:IsShown()) or (iron and iron.texture:IsShown()))
             and "enabled" or "hidden"
@@ -105,7 +128,7 @@ end
 function WA:ReportHUD()
     local hud = self.hud or {}
     print("|cffc79c6eWyrmwork|r theme: " .. self:GetTheme().name)
-    report("player trim", hud.player, hud.playerPiece, hud.playerOriginal, hud.playerIron)
-    report("target trim", hud.target, hud.targetPiece, hud.targetOriginal, hud.targetIron)
+    report("player trim", hud.player, hud.playerPiece, hud.playerOriginal, hud.playerIron, hud.playerCrest)
+    report("target trim", hud.target, hud.targetPiece, hud.targetOriginal, hud.targetIron, hud.targetCrest)
     report("minimap trim", hud.map, hud.mapPiece, hud.mapOriginal, hud.mapIron)
 end

@@ -501,3 +501,14 @@ The alpha checks use standard and expanded button samples from ActionBarStyles.l
 and estimated prompt bounds from the Deck photo. Verify modifier, XP and prompt clearance
 in game at 1280 × 800. Chat shade follows the message viewport. The gold cooldown line
 uses the same duration object as the native timer bar.
+
+### Light portrait crests and timer accents
+
+Run bash artwork/source/build-crests.sh to export both details directly from embrace.png.
+The mirrored 64 × 64 crest sits behind each portrait at an outward offset of 23 and
+41 up. The 128 × 128 RGBA texture excludes a radius of 32 logical units.
+Forever Blizzard_UnitFrame/Mainline/PlayerFrame.xml and TargetFrame.xml specify
+60 × 60 and 58 × 58 portraits respectively. Skip unknown dimensions.
+Keep the native rings and combat flashes. Check resting, elite targets and auras on Deck.
+The 24 × 24 cooldown icon retains its swipe above a 30 × 30 forged-suite-aura casing.
+The 12 × 12 spark sits at the timer edge. No additional duration reads.
