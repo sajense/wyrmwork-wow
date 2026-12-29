@@ -243,8 +243,9 @@ function WA:Create()
         plate.forgedLeft = self:NewOriginal(plate, "forged-dragon", "OVERLAY", 0, 308 / 512, 152 / 256, 1)
         plate.forgedRight = self:NewOriginal(plate, "forged-dragon", "OVERLAY", 308 / 512, 0, 152 / 256, 1)
         plate.forgedCradle = self:NewOriginal(plate, "forged-cradle", "ARTWORK", 0, 1, 102 / 128, 1)
-        plate.ironFoundation = self:NewOriginal(plate, "forged-light", "ARTWORK",
-            0, 1, 1, 2)
+        plate.embrace = self:NewOriginal(plate, "forged-embrace", "ARTWORK", 0, 1, 1, 2)
+        plate.rail = self:NewOriginal(plate, "forged-light", "ARTWORK", 0, 1, 1, 2)
+        plate.ironFoundation = plate.rail
         self.plate = plate
     end
 
@@ -283,12 +284,21 @@ local function applyWyrmwork(plate, theme, db, dragons)
     placePiece(plate.ledgeRight, LEDGE_END, LEDGE_HEIGHT, "TOPLEFT", plate, "BOTTOM", middle / 2, LEDGE_RISE)
 end
 
-local function applyPlate(plate, anchor, db)
+function WA:ApplyPlate()
+    if InCombatLockdown() or not self.plate then return end
+    local plate, anchor, db = self.plate, self.anchor, self.db
     plate:SetSize(db.plateWidth, db.plateHeight)
     plate:ClearAllPoints()
     plate:SetPoint("CENTER", anchor, "CENTER", 0, db.plateOffset)
     local theme = WA:GetTheme()
     local blizzard = theme.steel == nil
+    local page = anchor
+    local compact
+    if page and page.ShouldUseCompactLayout then compact = page:ShouldUseCompactLayout() end
+    plate.compact = not issecretvalue(compact) and compact == true
+    local wrap = plate.compact and page.BottomCenteredAnchor
+        and plate.embrace.loaded
+    plate.ironFoundation = wrap and plate.embrace or plate.rail
     local iron = theme == WA.THEMES[1] and plate.ironFoundation.loaded and db.gryphons and db.ledge
     local pieces = theme == WA.THEMES[1] and plate.forgedLeft.loaded and plate.forgedRight.loaded
         and plate.forgedCradle.loaded
@@ -320,8 +330,14 @@ local function applyPlate(plate, anchor, db)
     WA:PlaceOriginal(plate.forgedRight, width, height, "BOTTOMLEFT", plate, "BOTTOMRIGHT", -inset, rise)
     local length = db.plateWidth + (db.gryphons and 2 * (width - inset + LEDGE_MARGIN) or 0)
     WA:PlaceOriginal(plate.forgedCradle, length, length * 102 / 1024, "BOTTOM", plate, "BOTTOM", 0, -12)
-    WA:PlaceOriginal(plate.ironFoundation, 512, 128, "BOTTOM", plate, "BOTTOM",
-        0, -39 + db.gryphonHeight)
+    WA:ShowOriginal(plate.rail, false)
+    WA:ShowOriginal(plate.embrace, false)
+    if wrap then
+        WA:PlaceOriginal(plate.embrace, 512, 128, "CENTER", page.BottomCenteredAnchor, "CENTER",
+            0, -30 + db.gryphonHeight)
+    else
+        WA:PlaceOriginal(plate.rail, 512, 128, "BOTTOM", plate, "BOTTOM", 0, -39 + db.gryphonHeight)
+    end
     WA:ShowOriginal(plate.ironFoundation, iron)
     WA:ShowOriginal(plate.forgedLeft, not iron and pieces and db.gryphons)
     WA:ShowOriginal(plate.forgedRight, not iron and pieces and db.gryphons)
@@ -370,7 +386,7 @@ function WA:Apply()
         return
     end
     self.pendingArt = nil
-    if self.plate then applyPlate(self.plate, self.anchor, self.db) end
+    self:ApplyPlate()
     if self.ring then applyRing(self.ring, self.portrait, self.db) end
     self:ApplyHUD()
     self:ApplyExtras()

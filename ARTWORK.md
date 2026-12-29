@@ -486,3 +486,29 @@ keep icon, name and duration without a second casing. Keep existing group,
 aura and nameplate trim. The separate backgrip controls remain native.
 Verify normal and modified combat pages, chat focus and legibility in both
 bright daylight and dark interiors on Deck. Existing saved layouts stay intact.
+
+## Compact crossbar · curved dragons
+
+ChatGPT — Artwork
+
+The independent original embrace.png is the master. Run bash artwork/source/build-embrace.sh
+to export forged-embrace.tga (1024 × 256 RGBA). The full painting fits a shallow arc with
+feathered gaps on both sides for the controller prompt and visual balance. No screenshot pixels.
+Draw at 512 × 128, centered 30 units below BottomCenteredAnchor at default height.
+The native compact pages share this anchor in Forever PageUnit.lua. Keep the low ledge
+for other layouts and missing textures. Never put a plate over the button icons.
+The alpha checks use standard and expanded button samples from ActionBarStyles.lua
+and estimated prompt bounds from the Deck photo. Verify modifier, XP and prompt clearance
+in game at 1280 × 800. Chat shade follows the message viewport. The gold cooldown line
+uses the same duration object as the native timer bar.
+
+### Light portrait crests and timer accents
+
+Run bash artwork/source/build-crests.sh to export both details directly from embrace.png.
+The mirrored 64 × 64 crest sits behind each portrait at an outward offset of 23 and
+41 up. The 128 × 128 RGBA texture excludes a radius of 32 logical units.
+Forever Blizzard_UnitFrame/Mainline/PlayerFrame.xml and TargetFrame.xml specify
+60 × 60 and 58 × 58 portraits respectively. Skip unknown dimensions.
+Keep the native rings and combat flashes. Check resting, elite targets and auras on Deck.
+The 24 × 24 cooldown icon retains its swipe above a 30 × 30 forged-suite-aura casing.
+The 12 × 12 spark sits at the timer edge. No additional duration reads.

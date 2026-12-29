@@ -35,9 +35,12 @@ local function applyRowArt(row)
         and WA.plate and WA.plate.ironFoundation.loaded
     row.background:SetShown(not original)
     row.dark:SetShown(original)
+    row.progress:SetShown(original)
+    WA:ShowOriginal(row.casing, original)
+    WA:ShowOriginal(row.spark, original)
     if original then
-        row.bar:SetStatusBarColor(0.32, 0.19, 0.08, 0.54)
-        row.label:SetTextColor(0.94, 0.8, 0.38)
+        row.bar:SetStatusBarColor(0.22, 0.14, 0.06, 0.42)
+        row.label:SetTextColor(1, 0.86, 0.57)
     else
         row.label:SetTextColor(1, 1, 1)
     end
@@ -62,6 +65,9 @@ local function createRow(list, index)
     row.icon:SetSize(24, 24)
     row.icon:SetPoint("LEFT", 3, 0)
     row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    -- The icon stays above the casing. Keep the native swipe and item art untouched.
+    row.casing = WA:NewOriginal(row, "forged-suite-aura", "BORDER", 0, 1, 1, 1)
+    WA:PlaceOriginal(row.casing, 30, 30, "CENTER", row.icon, "CENTER")
     row.swipe = CreateFrame("Cooldown", nil, row, "CooldownFrameTemplate")
     row.swipe:SetAllPoints(row.icon)
     row.swipe:SetHideCountdownNumbers(true)
@@ -87,7 +93,7 @@ local function createRow(list, index)
     row.dark = holder:CreateTexture(nil, "BACKGROUND", nil, 1)
     row.dark:SetPoint("TOPLEFT", 4, -4)
     row.dark:SetPoint("BOTTOMRIGHT", -4, 4)
-    row.dark:SetColorTexture(0.035, 0.026, 0.021, 0.72)
+    row.dark:SetColorTexture(0.028, 0.035, 0.055, 0.86)
 
     row.bar = CreateFrame("StatusBar", nil, holder)
     row.bar:SetPoint("TOPLEFT", 5, -4)
@@ -96,8 +102,17 @@ local function createRow(list, index)
     -- Darker than the swing timers, so the white text stands out.
     row.bar:SetStatusBarColor(0.55, 0.55, 0.6)
 
+    -- Reuse the opaque native duration. No arithmetic on remaining seconds.
+    row.progress = CreateFrame("StatusBar", nil, holder)
+    row.progress:SetPoint("TOPLEFT", holder, "BOTTOMLEFT", 4, 4)
+    row.progress:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -4, 2)
+    row.progress:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    row.progress:SetStatusBarColor(0.90, 0.60, 0.22, 0.86)
+
+    row.spark = WA:NewOriginal(holder, "forged-spark", "OVERLAY", 0, 1, 1, 1)
+    WA:PlaceOriginal(row.spark, 12, 12, "CENTER", holder, "RIGHT", -3, 0)
     row.time = row.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
-    row.time:SetPoint("RIGHT", -5, 0)
+    row.time:SetPoint("RIGHT", -7, 0)
     row.label = row.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
     row.label:SetPoint("LEFT", 5, 0)
     row.label:SetPoint("RIGHT", -52, 0)
@@ -118,6 +133,8 @@ local function showRow(row, name, spell, duration)
     row.icon:SetTexture(spell.itemIcon or C_Spell.GetSpellTexture(spell.id))
     row.label:SetText(name)
     row.bar:SetTimerDuration(duration, Enum.StatusBarInterpolation.Immediate,
+        Enum.StatusBarTimerDirection.RemainingTime)
+    row.progress:SetTimerDuration(duration, Enum.StatusBarInterpolation.Immediate,
         Enum.StatusBarTimerDirection.RemainingTime)
     row.binding:SetDuration(duration)
     row.binding:SetEnabled(true)

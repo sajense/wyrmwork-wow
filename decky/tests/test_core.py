@@ -321,6 +321,9 @@ def test_layout_module_and_forged_art_survive_upgrade(tmp_path):
     texture = b"\x00\x02\xff\xa5" * 64
     updated = fake_fetch(make_zip("0.9.0", {
         "Wyrmwork/Layout.lua": b"-- native layout installer",
+        "Wyrmwork/Textures/forged-crest.tga": texture,
+        "Wyrmwork/Textures/forged-spark.tga": texture,
+        "Wyrmwork/Textures/forged-embrace.tga": texture,
         "Wyrmwork/Textures/forged-light.tga": texture,
         "Wyrmwork/Textures/forged-iron-diamond.tga": texture,
         "Wyrmwork/Textures/forged-fitted-xp.tga": texture,
@@ -329,7 +332,8 @@ def test_layout_module_and_forged_art_survive_upgrade(tmp_path):
     core.download_and_install(dict(release, version="0.9.0"), [target], str(tmp_path / "tmp"), fetch=updated)
     with open(os.path.join(target, "Wyrmwork", "Layout.lua"), "rb") as f:
         assert f.read() == b"-- native layout installer"
-    for filename in ("forged-light.tga", "forged-iron-diamond.tga", "forged-fitted-xp.tga", "forged-suite-aura.tga"):
+    for filename in ("forged-crest.tga", "forged-spark.tga", "forged-embrace.tga", "forged-light.tga",
+                      "forged-iron-diamond.tga", "forged-fitted-xp.tga", "forged-suite-aura.tga"):
         with open(os.path.join(target, "Wyrmwork", "Textures", filename), "rb") as f:
             assert f.read() == texture
     assert saved.read_text() == "WyrmworkDB = { theme = 1 }"
